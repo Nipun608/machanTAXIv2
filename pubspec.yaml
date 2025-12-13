@@ -76,6 +76,7 @@ dependencies:
   # Crypto for SHA-256 hash generation
   crypto: ^3.0.5
   file_picker: ^10.3.7
+  encrypt: ^5.0.3
 
 dev_dependencies:
   flutter_test:

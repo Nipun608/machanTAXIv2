@@ -274,13 +274,17 @@ class _InvoicePdfViewerScreenState extends State<InvoicePdfViewerScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _pdfBytes == null
           ? const Center(child: Text('Failed to load PDF'))
-          : PdfPreview(
-              build: (format) => _pdfBytes!,
-              canChangePageFormat: false,
-              canDebug: false,
-              canChangeOrientation: false,
-              pdfFileName:
-                  '${_invoice.customerName}_${_invoice.customerPhone}.pdf',
+          : InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 4.0,
+              child: PdfPreview(
+                build: (format) => _pdfBytes!,
+                canChangePageFormat: false,
+                canDebug: false,
+                canChangeOrientation: false,
+                pdfFileName:
+                    '${_invoice.customerName}_${_invoice.customerPhone}.pdf',
+              ),
             ),
       bottomNavigationBar: _pdfBytes != null
           ? Container(

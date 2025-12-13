@@ -17,7 +17,10 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
     // Run backup check in background (don't await)
-    BackupService().checkAndPerformAutoBackup();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (authProvider.userId != null) {
+      BackupService().checkAndPerformAutoBackup(authProvider.userId!);
+    }
     _checkAuthState();
   }
 

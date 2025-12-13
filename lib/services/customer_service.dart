@@ -9,6 +9,12 @@ class CustomerService {
   /// Add a new customer
   Future<String> addCustomer(Customer customer) async {
     try {
+      await _checkDuplicate(
+        customer.userId,
+        customer.email,
+        customer.contactNumber,
+      );
+
       final docRef = await _firestore
           .collection(_collection)
           .add(customer.toFirestore());
@@ -21,6 +27,13 @@ class CustomerService {
   /// Update an existing customer
   Future<void> updateCustomer(Customer customer) async {
     try {
+      await _checkDuplicate(
+        customer.userId,
+        customer.email,
+        customer.contactNumber,
+        excludeId: customer.id,
+      );
+
       await _firestore
           .collection(_collection)
           .doc(customer.id)
@@ -130,6 +143,38 @@ class CustomerService {
       return snapshot.count ?? 0;
     } catch (e) {
       throw Exception('Failed to get customer count: $e');
+    }
+  }
+
+  /// Check for duplicates (Email or Phone)
+  Future<void> _checkDuplicate(
+    String userId,
+    String email,
+    String phone, {
+    String? excludeId,
+  }) async {
+    // 1. Check Email
+    final emailQuery = await _firestore
+        .collection(_collection)
+        .where('userId', isEqualTo: userId)
+        .where('email', isEqualTo: email)
+        .get();
+
+    for (var doc in emailQuery.docs) {
+      if (excludeId != null && doc.id == excludeId) continue;
+      throw Exception('A customer with this email already exists.');
+    }
+
+    // 2. Check Phone
+    final phoneQuery = await _firestore
+        .collection(_collection)
+        .where('userId', isEqualTo: userId)
+        .where('contactNumber', isEqualTo: phone)
+        .get();
+
+    for (var doc in phoneQuery.docs) {
+      if (excludeId != null && doc.id == excludeId) continue;
+      throw Exception('A customer with this phone number already exists.');
     }
   }
 }

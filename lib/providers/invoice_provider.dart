@@ -13,6 +13,7 @@ class InvoiceProvider with ChangeNotifier {
   List<Invoice> _invoices = [];
   List<InvoiceItem> _currentInvoiceItems = [];
   String _selectedCurrency = AppConstants.currencyLKR;
+  String _selectedPaymentGateway = 'OnePay';
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -20,6 +21,7 @@ class InvoiceProvider with ChangeNotifier {
   List<Invoice> get invoices => _invoices;
   List<InvoiceItem> get currentInvoiceItems => _currentInvoiceItems;
   String get selectedCurrency => _selectedCurrency;
+  String get selectedPaymentGateway => _selectedPaymentGateway;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -52,6 +54,12 @@ class InvoiceProvider with ChangeNotifier {
   /// Set selected currency
   void setSelectedCurrency(String currency) {
     _selectedCurrency = currency;
+    notifyListeners();
+  }
+
+  /// Set selected payment gateway
+  void setSelectedPaymentGateway(String gateway) {
+    _selectedPaymentGateway = gateway;
     notifyListeners();
   }
 
@@ -103,6 +111,7 @@ class InvoiceProvider with ChangeNotifier {
     DateTime? dueDate,
     String? billingAddress,
     String? note,
+    String paymentGateway = 'OnePay',
   }) async {
     if (_currentInvoiceItems.isEmpty) {
       _errorMessage = 'Please add at least one item to the invoice';
@@ -134,6 +143,7 @@ class InvoiceProvider with ChangeNotifier {
         currency: _selectedCurrency,
         createdAt: DateTime.now(),
         userId: userId,
+        paymentGateway: paymentGateway,
       );
 
       // Save to Firestore
@@ -162,6 +172,7 @@ class InvoiceProvider with ChangeNotifier {
   void clearCurrentInvoice() {
     _currentInvoiceItems = [];
     _selectedCurrency = AppConstants.currencyLKR;
+    _selectedPaymentGateway = 'OnePay';
     notifyListeners();
   }
 
@@ -198,6 +209,7 @@ class InvoiceProvider with ChangeNotifier {
   void populateCurrentInvoice(Invoice invoice) {
     _currentInvoiceItems = List.from(invoice.items);
     _selectedCurrency = invoice.currency;
+    _selectedPaymentGateway = invoice.paymentGateway;
     notifyListeners();
   }
 
@@ -208,6 +220,7 @@ class InvoiceProvider with ChangeNotifier {
     DateTime? dueDate,
     String? billingAddress,
     String? note,
+    String? paymentGateway,
   }) async {
     if (_currentInvoiceItems.isEmpty) {
       _errorMessage = 'Please add at least one item to the invoice';
@@ -228,6 +241,7 @@ class InvoiceProvider with ChangeNotifier {
         note: note,
         items: List.from(_currentInvoiceItems),
         currency: _selectedCurrency,
+        paymentGateway: paymentGateway ?? originalInvoice.paymentGateway,
         // Keep original fields
         invoiceNumber: originalInvoice.invoiceNumber,
         customerId: originalInvoice.customerId,

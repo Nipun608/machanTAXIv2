@@ -4,19 +4,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mailer/mailer.dart';
-import 'package:mailer/smtp_server.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taxiapp/models/customer_model.dart';
 import 'package:taxiapp/models/invoice_model.dart';
 import 'package:taxiapp/utils/constants.dart';
 
+import 'package:taxiapp/services/email_service.dart';
+
 class BackupService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static const String _lastBackupKey = 'last_backup_timestamp';
 
   /// Check if backup is needed (every 7 days) and perform it
-  Future<void> checkAndPerformAutoBackup() async {
+  Future<void> checkAndPerformAutoBackup(String userId) async {
     final prefs = await SharedPreferences.getInstance();
     final lastBackupMillis = prefs.getInt(_lastBackupKey) ?? 0;
     final lastBackup = DateTime.fromMillisecondsSinceEpoch(lastBackupMillis);
@@ -24,7 +25,7 @@ class BackupService {
     // Check if 7 days have passed
     if (DateTime.now().difference(lastBackup).inDays >= 7) {
       debugPrint('Backup required. Last backup: $lastBackup');
-      await _performBackup(prefs);
+      await _performBackup(prefs, userId);
     } else {
       debugPrint(
         'Backup not required. Next backup in: ${7 - DateTime.now().difference(lastBackup).inDays} days',
@@ -33,10 +34,10 @@ class BackupService {
   }
 
   /// Perform the full backup process
-  Future<void> _performBackup(SharedPreferences prefs) async {
+  Future<void> _performBackup(SharedPreferences prefs, String userId) async {
     try {
       // 1. Fetch Data
-      final data = await _generateBackupData();
+      final data = await _generateBackupData(userId);
 
       // 2. Create JSON File
       final file = await _writeBackupToFile(data);
@@ -58,24 +59,41 @@ class BackupService {
   }
 
   /// Fetch all relevant data from Firestore
-  Future<Map<String, dynamic>> _generateBackupData() async {
+  Future<Map<String, dynamic>> _generateBackupData(String userId) async {
     // Fetch Customers
     final customersSnapshot = await _firestore
         .collection(AppConstants.customersCollection)
+        .where('userId', isEqualTo: userId)
         .get();
     final customers = customersSnapshot.docs.map((doc) => doc.data()).toList();
 
     // Fetch Invoices
     final invoicesSnapshot = await _firestore
         .collection(AppConstants.invoicesCollection)
+        .where('userId', isEqualTo: userId)
         .get();
     final invoices = invoicesSnapshot.docs.map((doc) => doc.data()).toList();
 
+    // Fetch Settings
+    final settingsSnapshot = await _firestore
+        .collection('users')
+        .doc(userId)
+        .collection('settings')
+        .get();
+
+    // Map settings by doc ID
+    final settings = <String, dynamic>{};
+    for (var doc in settingsSnapshot.docs) {
+      settings[doc.id] = doc.data();
+    }
+
     return {
       'timestamp': DateTime.now().toIso8601String(),
-      'version': '1.0',
+      'version': '1.1',
+      'userId': userId,
       'customers': customers,
       'invoices': invoices,
+      'settings': settings,
     };
   }
 
@@ -104,20 +122,31 @@ class BackupService {
 
   /// Send the backup file via email
   Future<void> _emailBackup(File file) async {
-    // User credentials from Constants
-    // User credentials from Constants
-    final smtpServer = SmtpServer(
-      'smtp.mailersend.net',
-      port: 587,
-      username: AppConstants.mailerSendUsername,
-      password: AppConstants.mailerSendPassword,
+    // 1. Get SMTP Settings
+    final prefs = await SharedPreferences.getInstance();
+    final String host = prefs.getString('smtp_host') ?? 'smtp.mailersend.net';
+    final int port = prefs.getInt('smtp_port') ?? 587;
+    final String username =
+        prefs.getString('smtp_username') ?? AppConstants.mailerSendUsername;
+    final String password =
+        prefs.getString('smtp_password') ?? AppConstants.mailerSendPassword;
+    final String senderEmail =
+        prefs.getString('smtp_sender_email') ?? AppConstants.emailSender;
+    final String senderName =
+        prefs.getString('smtp_sender_name') ?? AppConstants.companyName;
+
+    final smtpServer = EmailService.createSmtpServer(
+      host,
+      port,
+      username,
+      password,
     );
 
     final message = Message()
-      ..from = Address(AppConstants.emailSender, AppConstants.companyName)
-      ..recipients.add(AppConstants.emailSender) // Send to self
+      ..from = Address(senderEmail, senderName)
+      ..recipients.add(senderEmail) // Send to self (the configured sender)
       ..subject =
-          'Data Backup: ${AppConstants.companyName} - ${DateTime.now().toString().split(' ')[0]}'
+          'Data Backup: $senderName - ${DateTime.now().toString().split(' ')[0]}'
       ..text =
           'Attached is the weekly data backup for your records.\n\nKeep this file safe. To restore, download it and use the "Restore Data" feature in the app.'
       ..attachments.add(FileAttachment(file));
@@ -131,7 +160,7 @@ class BackupService {
   }
 
   /// Restore data from a user-selected JSON file
-  Future<bool> restoreData() async {
+  Future<bool> restoreData(String userId) async {
     try {
       // 1. Pick File
       FilePickerResult? result = await FilePicker.platform.pickFiles(
@@ -152,25 +181,62 @@ class BackupService {
         throw Exception('Invalid backup file format');
       }
 
-      // 3. Restore Customers
-      final customers = (data['customers'] as List)
-          .cast<Map<String, dynamic>>();
       final batch = _firestore.batch();
 
-      for (var docData in customers) {
-        final docRef = _firestore
-            .collection(AppConstants.customersCollection)
-            .doc(docData['id']);
-        batch.set(docRef, _convertDatesToTimestamps(docData));
+      // 3. Restore Customers (Insert Only)
+      if (data.containsKey('customers')) {
+        final customers = (data['customers'] as List)
+            .cast<Map<String, dynamic>>();
+        for (var docData in customers) {
+          // Verify ownership
+          if (docData['userId'] != userId) continue;
+
+          final docRef = _firestore
+              .collection(AppConstants.customersCollection)
+              .doc(docData['id']);
+
+          if (!(await docRef.get()).exists) {
+            batch.set(docRef, _convertDatesToTimestamps(docData));
+          }
+        }
       }
 
-      // 4. Restore Invoices
-      final invoices = (data['invoices'] as List).cast<Map<String, dynamic>>();
-      for (var docData in invoices) {
-        final docRef = _firestore
-            .collection(AppConstants.invoicesCollection)
-            .doc(docData['id']);
-        batch.set(docRef, _convertDatesToTimestamps(docData));
+      // 4. Restore Invoices (Insert Only)
+      if (data.containsKey('invoices')) {
+        final invoices = (data['invoices'] as List)
+            .cast<Map<String, dynamic>>();
+        for (var docData in invoices) {
+          if (docData['userId'] != userId) continue;
+
+          final docRef = _firestore
+              .collection(AppConstants.invoicesCollection)
+              .doc(docData['id']);
+
+          if (!(await docRef.get()).exists) {
+            batch.set(docRef, _convertDatesToTimestamps(docData));
+          }
+        }
+      }
+
+      // 5. Restore Settings (Insert Only)
+      if (data.containsKey('settings')) {
+        final settings = data['settings'] as Map<String, dynamic>;
+        for (var entry in settings.entries) {
+          final docId = entry.key;
+          final docData = entry.value;
+
+          if (docData is Map<String, dynamic>) {
+            final docRef = _firestore
+                .collection('users')
+                .doc(userId)
+                .collection('settings')
+                .doc(docId);
+
+            if (!(await docRef.get()).exists) {
+              batch.set(docRef, _convertDatesToTimestamps(docData));
+            }
+          }
+        }
       }
 
       // 5. Commit

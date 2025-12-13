@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:taxiapp/models/invoice_item_model.dart';
 import 'package:taxiapp/services/onepay_service.dart';
+import 'package:taxiapp/services/ipay_service.dart';
 
 /// Invoice model for managing customer invoices
 class Invoice {
@@ -18,6 +19,7 @@ class Invoice {
   final String currency; // 'LKR' or 'USD'
   final DateTime createdAt;
   final String userId; // User who created this invoice
+  final String paymentGateway; // 'OnePay' or 'IPay'
 
   Invoice({
     required this.id,
@@ -34,6 +36,7 @@ class Invoice {
     required this.currency,
     required this.createdAt,
     required this.userId,
+    this.paymentGateway = 'OnePay',
   });
 
   /// Calculate subtotal from all items
@@ -92,6 +95,7 @@ class Invoice {
       currency: data['currency'] ?? 'LKR',
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       userId: data['userId'] ?? '',
+      paymentGateway: data['paymentGateway'] ?? 'OnePay',
     );
   }
 
@@ -112,6 +116,7 @@ class Invoice {
       'subtotal': subtotal, // Store calculated value for queries
       'createdAt': Timestamp.fromDate(createdAt),
       'userId': userId,
+      'paymentGateway': paymentGateway,
     };
   }
 
@@ -131,6 +136,7 @@ class Invoice {
     String? currency,
     DateTime? createdAt,
     String? userId,
+    String? paymentGateway,
   }) {
     return Invoice(
       id: id ?? this.id,
@@ -147,27 +153,37 @@ class Invoice {
       currency: currency ?? this.currency,
       createdAt: createdAt ?? this.createdAt,
       userId: userId ?? this.userId,
+      paymentGateway: paymentGateway ?? this.paymentGateway,
     );
   }
 
-  /// Generate payment URL for OnePay
-  /// Calls OnePay API to create transaction and get payment URL
+  /// Generate payment URL
   Future<String> generatePaymentUrl() async {
-    final onePayService = OnePayService();
-
     try {
-      final paymentUrl = await onePayService.createTransaction(
-        invoiceNumber: invoiceNumber,
-        amount: subtotal,
-        currency: currency,
-        customerName: customerName,
-        customerEmail: customerEmail,
-        customerPhone: customerPhone ?? '',
-      );
-
-      return paymentUrl;
+      if (paymentGateway == 'IPay') {
+        final iPayService = IPayService();
+        return await iPayService.createTransaction(
+          invoiceNumber: invoiceNumber,
+          amount: subtotal,
+          currency: currency,
+          customerName: customerName,
+          customerEmail: customerEmail,
+          customerPhone: customerPhone ?? '',
+        );
+      } else {
+        // Default to OnePay
+        final onePayService = OnePayService();
+        return await onePayService.createTransaction(
+          invoiceNumber: invoiceNumber,
+          amount: subtotal,
+          currency: currency,
+          customerName: customerName,
+          customerEmail: customerEmail,
+          customerPhone: customerPhone ?? '',
+        );
+      }
     } catch (e) {
-      throw Exception('Failed to generate payment URL: $e');
+      throw Exception('Failed to generate payment URL ($paymentGateway): $e');
     }
   }
 }

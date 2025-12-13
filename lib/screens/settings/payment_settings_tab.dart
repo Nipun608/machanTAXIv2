@@ -1,0 +1,284 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taxiapp/providers/auth_provider.dart';
+import 'package:taxiapp/services/encryption_service.dart';
+import 'package:taxiapp/utils/theme.dart';
+
+class PaymentSettingsTab extends StatefulWidget {
+  const PaymentSettingsTab({super.key});
+
+  @override
+  State<PaymentSettingsTab> createState() => _PaymentSettingsTabState();
+}
+
+class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
+  final _formKey = GlobalKey<FormState>();
+  bool _isLoading = false;
+
+  // OnePay Controllers
+  final _onePayAppIdController = TextEditingController();
+  final _onePayTokenController = TextEditingController();
+  final _onePaySaltController = TextEditingController();
+  final _onePayMonitorPassController =
+      TextEditingController(); // Assuming needed?
+
+  // IPay Controllers
+  final _iPayMerchantIdController = TextEditingController();
+  final _iPayAppKeyController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  @override
+  void dispose() {
+    _onePayAppIdController.dispose();
+    _onePayTokenController.dispose();
+    _onePaySaltController.dispose();
+    _onePayMonitorPassController.dispose();
+    _iPayMerchantIdController.dispose();
+    _iPayAppKeyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSettings() async {
+    setState(() => _isLoading = true);
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. Try Local Load
+    String? onePayAppId = prefs.getString('onepay_app_id');
+    if (onePayAppId == null) {
+      await _fetchFromCloud(prefs);
+    }
+
+    _onePayAppIdController.text = prefs.getString('onepay_app_id') ?? '';
+    _onePayTokenController.text = prefs.getString('onepay_token') ?? '';
+    _onePaySaltController.text = prefs.getString('onepay_salt') ?? '';
+
+    _iPayMerchantIdController.text = prefs.getString('ipay_merchant_id') ?? '';
+    _iPayAppKeyController.text = prefs.getString('ipay_app_key') ?? '';
+
+    setState(() => _isLoading = false);
+  }
+
+  Future<void> _fetchFromCloud(SharedPreferences prefs) async {
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userId = authProvider.userId;
+      if (userId == null) return;
+
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .collection('settings')
+          .doc('payments')
+          .get();
+
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data()!;
+        final encryption = EncryptionService.instance;
+
+        await prefs.setString(
+          'onepay_app_id',
+          encryption.decrypt(data['onepay_app_id'] ?? ''),
+        );
+        await prefs.setString(
+          'onepay_token',
+          encryption.decrypt(data['onepay_token'] ?? ''),
+        );
+        await prefs.setString(
+          'onepay_salt',
+          encryption.decrypt(data['onepay_salt'] ?? ''),
+        );
+
+        await prefs.setString(
+          'ipay_merchant_id',
+          encryption.decrypt(data['ipay_merchant_id'] ?? ''),
+        );
+        await prefs.setString(
+          'ipay_app_key',
+          encryption.decrypt(data['ipay_app_key'] ?? ''),
+        );
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Payment settings synced from cloud')),
+        );
+      }
+    } catch (e) {
+      print('Payment cloud fetch failed: $e');
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // Save Local
+      await prefs.setString(
+        'onepay_app_id',
+        _onePayAppIdController.text.trim(),
+      );
+      await prefs.setString('onepay_token', _onePayTokenController.text.trim());
+      await prefs.setString('onepay_salt', _onePaySaltController.text.trim());
+
+      await prefs.setString(
+        'ipay_merchant_id',
+        _iPayMerchantIdController.text.trim(),
+      );
+      await prefs.setString('ipay_app_key', _iPayAppKeyController.text.trim());
+
+      // Save Cloud
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userId = authProvider.userId;
+      if (userId != null) {
+        final encryption = EncryptionService.instance;
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(userId)
+            .collection('settings')
+            .doc('payments')
+            .set({
+              'onepay_app_id': encryption.encrypt(
+                _onePayAppIdController.text.trim(),
+              ),
+              'onepay_token': encryption.encrypt(
+                _onePayTokenController.text.trim(),
+              ),
+              'onepay_salt': encryption.encrypt(
+                _onePaySaltController.text.trim(),
+              ),
+              'ipay_merchant_id': encryption.encrypt(
+                _iPayMerchantIdController.text.trim(),
+              ),
+              'ipay_app_key': encryption.encrypt(
+                _iPayAppKeyController.text.trim(),
+              ),
+              'updated_at': FieldValue.serverTimestamp(),
+            });
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Payment settings saved'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: Text(
+                        'Configure Payment Gateways. Credentials are encrypted and stored locally and in the cloud.',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // OnePay Section
+                  Text(
+                    'OnePay Configuration',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _onePayAppIdController,
+                    decoration: const InputDecoration(
+                      labelText: 'App ID',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) => v!.isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _onePayTokenController,
+                    decoration: const InputDecoration(
+                      labelText: 'Hash/Token',
+                      border: OutlineInputBorder(),
+                    ),
+                    obscureText: true,
+                    validator: (v) => v!.isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _onePaySaltController,
+                    decoration: const InputDecoration(
+                      labelText: 'Hash Salt',
+                      border: OutlineInputBorder(),
+                    ),
+                    obscureText: true,
+                    validator: (v) => v!.isEmpty ? 'Required' : null,
+                  ),
+
+                  const Divider(height: 48),
+
+                  // IPay Section
+                  Text(
+                    'IPay Configuration',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _iPayMerchantIdController,
+                    decoration: const InputDecoration(
+                      labelText: 'Merchant ID',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _iPayAppKeyController,
+                    decoration: const InputDecoration(
+                      labelText: 'App Key',
+                      border: OutlineInputBorder(),
+                    ),
+                    obscureText: true,
+                  ),
+
+                  const SizedBox(height: 32),
+                  ElevatedButton(
+                    onPressed: _saveSettings,
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      backgroundColor: AppTheme.primaryColor,
+                    ),
+                    child: const Text(
+                      'SAVE PAYMENT SETTINGS',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+  }
+}

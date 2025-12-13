@@ -35,11 +35,9 @@ class AppConstants {
   static const String invoicePrefix = 'INV';
   static const int invoiceNumberLength = 6;
 
-  // OnePay Configuration
-  static const String onePayAppId = '00211189FE2BA361E9BBD';
-  static const String onePayAppToken =
-      '5137998538bd5afb2d08030e493b29f1107e6788ea2129369348b1d6bdb67d88b6a5f7aa9acc3b6a.I61X1189FE2BA361E9BFE';
-  static const String onePayHashSalt = '0VV51189FE2BA361E9BE8';
+  // Security
+  // 32 chars length key for AES-256
+  static const String encryptionKey = 'InteraLabsSecureKey2025TaxiApp!!';
 
   // Email Configuration
   // TODO: Replace with your actual Gmail and App Password

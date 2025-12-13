@@ -4,6 +4,8 @@ import 'package:mailer/smtp_server.dart';
 import 'package:taxiapp/models/invoice_model.dart';
 import 'package:taxiapp/utils/constants.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 class EmailService {
   /// Send invoice email with PDF attachment and HTML "Pay Now" button
   static Future<void> sendInvoiceEmail({
@@ -13,15 +15,21 @@ class EmailService {
     required Invoice invoice,
     required File pdfFile,
   }) async {
-    // 1. Configure Gmail SMTP Server
-    // Note: User must enable "2-Step Verification" and generate an "App Password"
-    // 1. Configure MailerSend SMTP Server
-    final smtpServer = SmtpServer(
-      'smtp.mailersend.net',
-      port: 587,
-      username: AppConstants.mailerSendUsername,
-      password: AppConstants.mailerSendPassword,
-    );
+    // 1. Configure SMTP Server from Settings
+    final prefs = await SharedPreferences.getInstance();
+
+    final String host = prefs.getString('smtp_host') ?? 'smtp.mailersend.net';
+    final int port = prefs.getInt('smtp_port') ?? 587;
+    final String username =
+        prefs.getString('smtp_username') ?? AppConstants.mailerSendUsername;
+    final String password =
+        prefs.getString('smtp_password') ?? AppConstants.mailerSendPassword;
+    final String senderEmail =
+        prefs.getString('smtp_sender_email') ?? AppConstants.emailSender;
+    final String senderName =
+        prefs.getString('smtp_sender_name') ?? AppConstants.companyName;
+
+    final smtpServer = createSmtpServer(host, port, username, password);
 
     // Build Items Table Rows for HTML
     String itemsRows = '';
@@ -43,15 +51,15 @@ class EmailService {
 
     // 2. Create the HTML Message with standard headers
     final message = Message()
-      ..from = Address(AppConstants.emailSender, AppConstants.companyName)
+      ..from =
+          Address(senderEmail, senderName) // Use dynamic sender info
       ..recipients.add(recipientEmail)
       ..subject = subject
-      ..headers =
-          {'Date': DateTime.now().toUtc().toIso8601String()} // Add Date header
+      // Date header removed
       ..text =
           '''Dear Customer,
 
-Please find attached your invoice #${invoice.invoiceNumber} from ${AppConstants.companyName}.
+Please find attached your invoice #${invoice.invoiceNumber} from $senderName.
 
 Invoice Details:
 ----------------
@@ -69,7 +77,7 @@ $paymentUrl
 If you have any questions, please reply to this email.
 
 Thank you,
-${AppConstants.companyName}
+$senderName
 ${AppConstants.companyWebsite}'''
       ..attachments.add(FileAttachment(pdfFile));
 
@@ -111,12 +119,12 @@ ${AppConstants.companyWebsite}'''
 <body>
 <div class="container">
   <div class="header">
-    <h1>${AppConstants.companyName}</h1>
+    <h1>$senderName</h1>
   </div>
   
   <div class="content">
     <p>Dear Customer,</p>
-    <p>Thank you for choosing ${AppConstants.companyName}. Please find your invoice <strong>#${invoice.invoiceNumber}</strong> details below and attached to this email.</p>
+    <p>Thank you for choosing $senderName. Please find your invoice <strong>#${invoice.invoiceNumber}</strong> details below and attached to this email.</p>
   </div>
 
   <table class="table-container">
@@ -150,7 +158,7 @@ ${AppConstants.companyWebsite}'''
 
   <div class="footer">
     <p>
-      <strong>${AppConstants.companyName}</strong><br>
+      <strong>$senderName</strong><br>
       ${AppConstants.companyAddress}<br>
       ${AppConstants.companyPhone}<br>
       <a href="mailto:${AppConstants.companyEmail}">${AppConstants.companyEmail}</a><br>
@@ -174,5 +182,130 @@ ${AppConstants.companyWebsite}'''
       }
       throw Exception('Failed to send email: \${e.message}');
     }
+  }
+
+  /// Send recovery email with Admin Credentials
+  static Future<void> sendRecoveryEmail({
+    required String recipientEmail,
+    required String adminEmail,
+    required String adminPassword,
+  }) async {
+    // 1. Configure SMTP Server from Settings
+    final prefs = await SharedPreferences.getInstance();
+
+    final String host = prefs.getString('smtp_host') ?? 'smtp.mailersend.net';
+    final int port = prefs.getInt('smtp_port') ?? 587;
+    final String username =
+        prefs.getString('smtp_username') ?? AppConstants.mailerSendUsername;
+    final String password =
+        prefs.getString('smtp_password') ?? AppConstants.mailerSendPassword;
+    final String senderName =
+        prefs.getString('smtp_sender_name') ?? AppConstants.companyName;
+    final String senderEmail =
+        prefs.getString('smtp_sender_email') ?? AppConstants.emailSender;
+
+    final smtpServer = createSmtpServer(host, port, username, password);
+
+    // 2. Create the Message
+    final message = Message()
+      ..from = Address(senderEmail, senderName)
+      ..recipients.add(recipientEmail)
+      ..subject = 'Admin Credentials Recovery - $senderName'
+      // Date header removed
+      ..text =
+          '''
+Admin Access Recovery
+
+Here are your requested credentials for accessing Settings:
+
+Admin Email: $adminEmail
+Admin Password: $adminPassword
+
+Please keep these credentials safe.
+
+$senderName
+''';
+
+    // 3. Send the email
+    try {
+      final sendReport = await send(message, smtpServer);
+      print('Recovery email sent: $sendReport');
+    } on MailerException catch (e) {
+      print('Recovery email failed.');
+      for (var p in e.problems) {
+        print('Problem: ${p.code}: ${p.msg}');
+      }
+      throw Exception('Failed to send recovery email: ${e.message}');
+    }
+  }
+
+  /// Send Password Reset email with New Password
+  static Future<void> sendPasswordResetEmail({
+    required String recipientEmail,
+    required String newPassword,
+  }) async {
+    // 1. Configure SMTP Server from Settings
+    final prefs = await SharedPreferences.getInstance();
+
+    final String host = prefs.getString('smtp_host') ?? 'smtp.mailersend.net';
+    final int port = prefs.getInt('smtp_port') ?? 587;
+    final String username =
+        prefs.getString('smtp_username') ?? AppConstants.mailerSendUsername;
+    final String password =
+        prefs.getString('smtp_password') ?? AppConstants.mailerSendPassword;
+    final String senderName =
+        prefs.getString('smtp_sender_name') ?? AppConstants.companyName;
+    final String senderEmail =
+        prefs.getString('smtp_sender_email') ?? AppConstants.emailSender;
+
+    final smtpServer = createSmtpServer(host, port, username, password);
+
+    // 2. Create the Message
+    final message = Message()
+      ..from = Address(senderEmail, senderName)
+      ..recipients.add(recipientEmail)
+      ..subject = 'Security Alert: Password Reset - $senderName'
+      // Date header removed
+      ..text =
+          '''
+Password Reset Successful
+
+Your Admin Password for Settings has been reset as requested.
+
+New Password: $newPassword
+
+Please use this password to log in and change it immediately to something memorable.
+
+$senderName
+''';
+
+    // 3. Send the email
+    try {
+      final sendReport = await send(message, smtpServer);
+      print('Reset email sent: $sendReport');
+    } on MailerException catch (e) {
+      print('Reset email failed.');
+      for (var p in e.problems) {
+        print('Problem: ${p.code}: ${p.msg}');
+      }
+      throw Exception('Failed to send reset email: ${e.message}');
+    }
+  }
+
+  /// Helper to create SMTP Server with correct SSL/TLS settings
+  static SmtpServer createSmtpServer(
+    String host,
+    int port,
+    String username,
+    String password,
+  ) {
+    return SmtpServer(
+      host,
+      port: port,
+      username: username,
+      password: password,
+      ssl: port == 465, // Explicit SSL for port 465
+      ignoreBadCertificate: true, // Allow self-signed or incomplete cert chains
+    );
   }
 }

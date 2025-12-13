@@ -8,6 +8,7 @@ import 'package:taxiapp/widgets/customer_card.dart';
 import 'package:taxiapp/utils/theme.dart';
 import 'package:taxiapp/utils/constants.dart';
 import 'package:taxiapp/services/backup_service.dart';
+import 'package:taxiapp/screens/settings/security_check_screen.dart';
 
 /// Main screen showing list of customers with search
 class CustomerListScreen extends StatefulWidget {
@@ -72,6 +73,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
 
     if (!mounted) return;
 
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (authProvider.userId == null) return;
+
     // Show loading
     showDialog(
       context: context,
@@ -80,7 +84,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     );
 
     try {
-      final success = await BackupService().restoreData();
+      final success = await BackupService().restoreData(authProvider.userId!);
 
       if (!mounted) return;
       Navigator.of(context).pop(); // Hide loading
@@ -144,7 +148,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text('Contact: info@intera.lk'), // Example contact
+            const Text('Contact: labs.intera@gmail.com'),
           ],
         ),
         actions: [
@@ -167,12 +171,28 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
             onSelected: (value) async {
               if (value == 'restore') {
                 await _handleRestore();
+              } else if (value == 'settings') {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const SecurityCheckScreen(),
+                  ),
+                );
               } else if (value == 'about') {
                 _showAboutDialog();
               }
             },
             itemBuilder: (BuildContext context) {
               return [
+                const PopupMenuItem<String>(
+                  value: 'settings',
+                  child: Row(
+                    children: [
+                      Icon(Icons.settings, color: Colors.black54),
+                      SizedBox(width: 8),
+                      Text('Settings'),
+                    ],
+                  ),
+                ),
                 const PopupMenuItem<String>(
                   value: 'restore',
                   child: Row(

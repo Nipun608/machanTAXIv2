@@ -36,7 +36,7 @@ class InvoiceCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       invoice.invoiceNumber,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppTheme.primaryColor,
                       ),

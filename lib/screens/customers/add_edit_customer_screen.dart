@@ -100,7 +100,8 @@ class _AddEditCustomerScreenState extends State<AddEditCustomerScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            customerProvider.errorMessage ?? 'Failed to save customer',
+            customerProvider.errorMessage?.replaceAll('Exception: ', '') ??
+                'Failed to save customer',
           ),
           backgroundColor: Colors.red,
         ),

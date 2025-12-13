@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:taxiapp/utils/constants.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Service for handling OnePay payment gateway integration
 class OnePayService {
@@ -33,15 +33,32 @@ class OnePayService {
     required String customerPhone,
   }) async {
     try {
+      // Fetch credentials from SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      final appId = prefs.getString('onepay_app_id');
+      final hashSalt = prefs.getString('onepay_salt');
+      final appToken = prefs.getString('onepay_token');
+
+      if (appId == null ||
+          appId.isEmpty ||
+          hashSalt == null ||
+          hashSalt.isEmpty ||
+          appToken == null ||
+          appToken.isEmpty) {
+        throw Exception(
+          'OnePay is not configured. Please go to Settings > OnePay and enter your credentials.',
+        );
+      }
+
       // Format amount to 2 decimal places
       final formattedAmount = amount.toStringAsFixed(2);
 
       // Generate hash
       final hash = generateHash(
-        appId: AppConstants.onePayAppId,
+        appId: appId,
         currency: currency,
         amount: formattedAmount,
-        hashSalt: AppConstants.onePayHashSalt,
+        hashSalt: hashSalt,
       );
 
       // OnePay API v3 endpoint
@@ -61,7 +78,7 @@ class OnePayService {
 
       // Prepare API request according to OnePay v3 specification
       final requestBody = {
-        'app_id': AppConstants.onePayAppId,
+        'app_id': appId,
         // app_token removed from body
         'currency': currency,
         'amount': formattedAmount,
@@ -83,7 +100,7 @@ class OnePayService {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'Authorization': AppConstants.onePayAppToken, // Token without Bearer
+          'Authorization': appToken, // Token without Bearer
         },
         body: json.encode(requestBody),
       );

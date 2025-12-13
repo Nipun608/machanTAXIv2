@@ -250,13 +250,14 @@ class PdfService {
     return pw.Container(
       alignment: pw.Alignment.centerRight,
       child: pw.Container(
-        width: 200,
+        // Removed fixed width: 200 to allow expansion
         decoration: pw.BoxDecoration(
           color: PdfColor.fromHex('#1E3A8A'),
           borderRadius: pw.BorderRadius.circular(8),
         ),
         padding: const pw.EdgeInsets.all(12),
         child: pw.Row(
+          mainAxisSize: pw.MainAxisSize.min, // shrink to fit children
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
@@ -267,6 +268,7 @@ class PdfService {
                 color: PdfColors.white,
               ),
             ),
+            pw.SizedBox(width: 16), // Add some spacing
             pw.Text(
               '$symbol${invoice.subtotal.toStringAsFixed(2)}',
               style: pw.TextStyle(
