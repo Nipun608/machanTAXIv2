@@ -105,9 +105,12 @@ class BackupService {
   /// Send the backup file via email
   Future<void> _emailBackup(File file) async {
     // User credentials from Constants
-    final smtpServer = gmail(
-      AppConstants.emailSender,
-      AppConstants.emailAppPassword,
+    // User credentials from Constants
+    final smtpServer = SmtpServer(
+      'smtp.mailersend.net',
+      port: 587,
+      username: AppConstants.mailerSendUsername,
+      password: AppConstants.mailerSendPassword,
     );
 
     final message = Message()

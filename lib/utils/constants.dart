@@ -43,8 +43,20 @@ class AppConstants {
 
   // Email Configuration
   // TODO: Replace with your actual Gmail and App Password
-  static const String emailSender = 'machantaxi1@gmail.com';
-  static const String emailAppPassword = 'iyrv lntd mrnh cefp';
+  // Gmail Configuration (Legacy/Backup)
+  // static const String emailSender = 'machantaxi1@gmail.com';
+  // static const String emailAppPassword = 'iyrv lntd mrnh cefp';
+
+  // MailerSend Configuration
+  // TODO: Update with your verified Sender Email from MailerSend
+  static const String emailSender =
+      'MS_hHXkKD@test-vz9dlem5o6q4kj50.mlsender.net';
+
+  // TODO: Update with your MailerSend SMTP Credentials
+  static const String mailerSendUsername =
+      'MS_hHXkKD@test-vz9dlem5o6q4kj50.mlsender.net';
+  static const String mailerSendPassword =
+      'mssp.nKKxOSD.7dnvo4dnqd3l5r86.yndoTzN';
 
   static const String emailSubject = 'Invoice from $companyName';
   static const String emailBodyTemplate =

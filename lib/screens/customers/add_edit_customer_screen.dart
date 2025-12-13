@@ -112,82 +112,84 @@ class _AddEditCustomerScreenState extends State<AddEditCustomerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(isEditing ? 'Edit Customer' : 'Add Customer')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Name Field
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Customer Name',
-                  prefixIcon: Icon(Icons.person_outline),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Name Field
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Customer Name',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  textInputAction: TextInputAction.next,
+                  validator: (value) =>
+                      Validators.validateName(value, 'Customer Name'),
                 ),
-                textInputAction: TextInputAction.next,
-                validator: (value) =>
-                    Validators.validateName(value, 'Customer Name'),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // Email Field
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
+                // Email Field
+                TextFormField(
+                  controller: _emailController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.validateEmail,
                 ),
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                validator: Validators.validateEmail,
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // Contact Number Field
-              TextFormField(
-                controller: _contactController,
-                decoration: const InputDecoration(
-                  labelText: 'Contact Number',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                  hintText: '0771234567',
+                // Contact Number Field
+                TextFormField(
+                  controller: _contactController,
+                  decoration: const InputDecoration(
+                    labelText: 'Contact Number',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                    hintText: '0771234567',
+                  ),
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.done,
+                  validator: Validators.validatePhoneNumber,
+                  onFieldSubmitted: (_) => _handleSubmit(),
                 ),
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.done,
-                validator: Validators.validatePhoneNumber,
-                onFieldSubmitted: (_) => _handleSubmit(),
-              ),
-              const SizedBox(height: 32),
+                const SizedBox(height: 32),
 
-              // Submit Button
-              Consumer<CustomerProvider>(
-                builder: (context, customerProvider, child) {
-                  return ElevatedButton(
-                    onPressed: customerProvider.isLoading
-                        ? null
-                        : _handleSubmit,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: customerProvider.isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
+                // Submit Button
+                Consumer<CustomerProvider>(
+                  builder: (context, customerProvider, child) {
+                    return ElevatedButton(
+                      onPressed: customerProvider.isLoading
+                          ? null
+                          : _handleSubmit,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: customerProvider.isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
                                 ),
+                              )
+                            : Text(
+                                isEditing ? 'Update Customer' : 'Add Customer',
                               ),
-                            )
-                          : Text(
-                              isEditing ? 'Update Customer' : 'Add Customer',
-                            ),
-                    ),
-                  );
-                },
-              ),
-            ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

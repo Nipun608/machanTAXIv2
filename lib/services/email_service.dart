@@ -15,13 +15,19 @@ class EmailService {
   }) async {
     // 1. Configure Gmail SMTP Server
     // Note: User must enable "2-Step Verification" and generate an "App Password"
-    final smtpServer = gmail(
-      AppConstants.emailSender,
-      AppConstants.emailAppPassword,
+    // 1. Configure MailerSend SMTP Server
+    final smtpServer = SmtpServer(
+      'smtp.mailersend.net',
+      port: 587,
+      username: AppConstants.mailerSendUsername,
+      password: AppConstants.mailerSendPassword,
     );
 
-    // Build Items Table Rows
+    // Build Items Table Rows for HTML
     String itemsRows = '';
+    // Build Items List for Plain Text
+    String itemsText = '';
+
     for (var item in invoice.items) {
       itemsRows +=
           '''
@@ -30,21 +36,54 @@ class EmailService {
         <td style="padding: 8px; border-bottom: 1px solid #eeeeee; text-align: right;">${AppConstants.currencySymbols[invoice.currency]}${item.total.toStringAsFixed(2)}</td>
       </tr>
       ''';
+
+      itemsText +=
+          '- ${item.description}: ${AppConstants.currencySymbols[invoice.currency]}${item.total.toStringAsFixed(2)}\n';
     }
 
-    // 2. Create the HTML Message
+    // 2. Create the HTML Message with standard headers
     final message = Message()
       ..from = Address(AppConstants.emailSender, AppConstants.companyName)
       ..recipients.add(recipientEmail)
       ..subject = subject
+      ..headers =
+          {'Date': DateTime.now().toUtc().toIso8601String()} // Add Date header
+      ..text =
+          '''Dear Customer,
+
+Please find attached your invoice #${invoice.invoiceNumber} from ${AppConstants.companyName}.
+
+Invoice Details:
+----------------
+Invoice Number: ${invoice.invoiceNumber}
+Date: ${invoice.formattedDate}
+Total: ${AppConstants.currencySymbols[invoice.currency]}${invoice.subtotal.toStringAsFixed(2)}
+
+Items:
+$itemsText
+----------------
+
+You can pay securely online here:
+$paymentUrl
+
+If you have any questions, please reply to this email.
+
+Thank you,
+${AppConstants.companyName}
+${AppConstants.companyWebsite}'''
       ..attachments.add(FileAttachment(pdfFile));
+
+    // Set Reply-To
+    message.headers['Reply-To'] = AppConstants.companyEmail;
 
     // 3. HTML Content with Professional Styling & Action Button
     message.html =
         '''
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
   body { font-family: Helvetica, Arial, sans-serif; color: #333333; line-height: 1.6; }
   .container { max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; }

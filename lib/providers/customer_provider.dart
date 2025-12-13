@@ -25,6 +25,7 @@ class CustomerProvider with ChangeNotifier {
   int get customerCount => _customers.length;
 
   /// Load customers for a user
+  /// Load customers for a user
   Future<void> loadCustomers(String userId) async {
     _isLoading = true;
     _errorMessage = null;
@@ -33,11 +34,10 @@ class CustomerProvider with ChangeNotifier {
     try {
       _customers = await _customerService.getCustomers(userId);
       _filteredCustomers = _customers;
-      _isLoading = false;
-      notifyListeners();
     } catch (e) {
-      _isLoading = false;
       _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
       notifyListeners();
     }
   }
@@ -71,14 +71,13 @@ class CustomerProvider with ChangeNotifier {
       final newCustomer = customer.copyWith(id: customerId);
       _customers.insert(0, newCustomer);
       searchCustomers(_searchQuery); // Refresh filtered list
-      _isLoading = false;
-      notifyListeners();
       return true;
     } catch (e) {
-      _isLoading = false;
       _errorMessage = e.toString();
-      notifyListeners();
       return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
@@ -104,14 +103,13 @@ class CustomerProvider with ChangeNotifier {
         _customers[index] = customer;
       }
       searchCustomers(_searchQuery); // Refresh filtered list
-      _isLoading = false;
-      notifyListeners();
       return true;
     } catch (e) {
-      _isLoading = false;
       _errorMessage = e.toString();
-      notifyListeners();
       return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
@@ -125,14 +123,13 @@ class CustomerProvider with ChangeNotifier {
       await _customerService.deleteCustomer(customerId);
       _customers.removeWhere((c) => c.id == customerId);
       searchCustomers(_searchQuery); // Refresh filtered list
-      _isLoading = false;
-      notifyListeners();
       return true;
     } catch (e) {
-      _isLoading = false;
       _errorMessage = e.toString();
-      notifyListeners();
       return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 

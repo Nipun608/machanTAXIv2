@@ -127,6 +127,15 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
 
     if (confirmed != true) return;
 
+    if (!mounted) return;
+
+    // Show loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
     final customerProvider = Provider.of<CustomerProvider>(
       context,
       listen: false,
@@ -135,6 +144,9 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
 
     if (!mounted) return;
 
+    // Hide loading dialog
+    Navigator.of(context).pop();
+
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -142,7 +154,7 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(); // Go back to list
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

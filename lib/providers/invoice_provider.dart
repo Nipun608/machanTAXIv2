@@ -102,6 +102,7 @@ class InvoiceProvider with ChangeNotifier {
     required DateTime date,
     DateTime? dueDate,
     String? billingAddress,
+    String? note,
   }) async {
     if (_currentInvoiceItems.isEmpty) {
       _errorMessage = 'Please add at least one item to the invoice';
@@ -128,6 +129,7 @@ class InvoiceProvider with ChangeNotifier {
         date: date,
         dueDate: dueDate,
         billingAddress: billingAddress,
+        note: note,
         items: List.from(_currentInvoiceItems),
         currency: _selectedCurrency,
         createdAt: DateTime.now(),
@@ -205,6 +207,7 @@ class InvoiceProvider with ChangeNotifier {
     required DateTime date,
     DateTime? dueDate,
     String? billingAddress,
+    String? note,
   }) async {
     if (_currentInvoiceItems.isEmpty) {
       _errorMessage = 'Please add at least one item to the invoice';
@@ -222,6 +225,7 @@ class InvoiceProvider with ChangeNotifier {
         date: date,
         dueDate: dueDate,
         billingAddress: billingAddress,
+        note: note,
         items: List.from(_currentInvoiceItems),
         currency: _selectedCurrency,
         // Keep original fields

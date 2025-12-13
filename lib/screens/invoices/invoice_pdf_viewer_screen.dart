@@ -108,7 +108,7 @@ class _InvoicePdfViewerScreenState extends State<InvoicePdfViewerScreen> {
     if (_pdfBytes == null) return;
 
     try {
-      final fileName = 'Invoice_${_invoice.invoiceNumber}';
+      final fileName = '${_invoice.customerName}_${_invoice.customerPhone}';
       final path = await _pdfService.savePdfToDevice(_pdfBytes!, fileName);
 
       if (mounted) {
@@ -147,7 +147,7 @@ class _InvoicePdfViewerScreenState extends State<InvoicePdfViewerScreen> {
       final paymentUrl = await _invoice.generatePaymentUrl();
 
       // 2. Save PDF to temporary file
-      final fileName = 'Invoice_${_invoice.invoiceNumber}.pdf';
+      final fileName = '${_invoice.customerName}_${_invoice.customerPhone}.pdf';
       final path = await _pdfService.savePdfToDevice(
         _pdfBytes!,
         fileName.replaceAll('.pdf', ''),
@@ -279,6 +279,8 @@ class _InvoicePdfViewerScreenState extends State<InvoicePdfViewerScreen> {
               canChangePageFormat: false,
               canDebug: false,
               canChangeOrientation: false,
+              pdfFileName:
+                  '${_invoice.customerName}_${_invoice.customerPhone}.pdf',
             ),
       bottomNavigationBar: _pdfBytes != null
           ? Container(
@@ -296,63 +298,7 @@ class _InvoicePdfViewerScreenState extends State<InvoicePdfViewerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Pay with OnePay button (prominent)
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      // Show loading
-                      showDialog(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (context) =>
-                            const Center(child: CircularProgressIndicator()),
-                      );
-
-                      try {
-                        final paymentUrl = await _invoice.generatePaymentUrl();
-
-                        // Close loading
-                        if (mounted) Navigator.of(context).pop();
-
-                        // Launch payment URL
-                        final uri = Uri.parse(paymentUrl);
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(
-                            uri,
-                            mode: LaunchMode.platformDefault,
-                          );
-                        } else {
-                          throw Exception('Could not launch payment URL');
-                        }
-                      } catch (e) {
-                        // Close loading
-                        if (mounted) Navigator.of(context).pop();
-
-                        // Show error
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Failed to open payment: $e'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.payment, size: 24),
-                    label: const Text(
-                      'PAY WITH ONEPAY',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(56),
-                      elevation: 4,
-                    ),
-                  ),
+                  // Pay with OnePay button removed as per requirements
                   const SizedBox(height: 12),
                   Row(
                     children: [

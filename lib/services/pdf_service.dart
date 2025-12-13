@@ -36,6 +36,8 @@ class PdfService {
           _buildItemsTable(invoice),
           pw.SizedBox(height: 20),
           _buildTotalSection(invoice),
+          pw.SizedBox(height: 20),
+          _buildNoteSection(invoice),
           pw.SizedBox(height: 30),
           _buildPaymentInfo(invoice, paymentUrl),
           _buildTermsAndConditions(invoice),
@@ -45,6 +47,41 @@ class PdfService {
     );
 
     return pdf.save();
+  }
+
+  /// Build Note Section
+  pw.Widget _buildNoteSection(Invoice invoice) {
+    if (invoice.note == null || invoice.note!.isEmpty) {
+      return pw.Container();
+    }
+
+    return pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.all(12),
+      decoration: pw.BoxDecoration(
+        color: PdfColor.fromHex('#F3F4F6'),
+        borderRadius: pw.BorderRadius.circular(8),
+        border: pw.Border.all(color: PdfColor.fromHex('#E5E7EB')),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            'NOTE:',
+            style: pw.TextStyle(
+              fontSize: 10,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColor.fromHex('#6B7280'),
+            ),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            invoice.note!,
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.black),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Build PDF header with company info
@@ -313,10 +350,23 @@ class PdfService {
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey500),
           ),
           pw.SizedBox(height: 4),
-          pw.Text(
-            paymentUrl,
-            style: const pw.TextStyle(fontSize: 8, color: PdfColors.blue),
-          ),
+          if (paymentUrl.startsWith('http'))
+            pw.UrlLink(
+              destination: paymentUrl,
+              child: pw.Text(
+                paymentUrl,
+                style: const pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColors.blue,
+                  decoration: pw.TextDecoration.underline,
+                ),
+              ),
+            )
+          else
+            pw.Text(
+              paymentUrl,
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.blue),
+            ),
         ],
       ),
     );

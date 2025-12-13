@@ -13,6 +13,7 @@ class Invoice {
   final DateTime date;
   final DateTime? dueDate;
   final String? billingAddress;
+  final String? note; // New field for invoice note
   final List<InvoiceItem> items;
   final String currency; // 'LKR' or 'USD'
   final DateTime createdAt;
@@ -28,6 +29,7 @@ class Invoice {
     required this.date,
     this.dueDate,
     this.billingAddress,
+    this.note,
     required this.items,
     required this.currency,
     required this.createdAt,
@@ -85,6 +87,7 @@ class Invoice {
           ? (data['dueDate'] as Timestamp).toDate()
           : null,
       billingAddress: data['billingAddress'],
+      note: data['note'],
       items: itemsList,
       currency: data['currency'] ?? 'LKR',
       createdAt: (data['createdAt'] as Timestamp).toDate(),
@@ -103,6 +106,7 @@ class Invoice {
       'date': Timestamp.fromDate(date),
       'dueDate': dueDate != null ? Timestamp.fromDate(dueDate!) : null,
       'billingAddress': billingAddress,
+      'note': note,
       'items': items.map((item) => item.toJson()).toList(),
       'currency': currency,
       'subtotal': subtotal, // Store calculated value for queries
@@ -122,6 +126,7 @@ class Invoice {
     DateTime? date,
     DateTime? dueDate,
     String? billingAddress,
+    String? note,
     List<InvoiceItem>? items,
     String? currency,
     DateTime? createdAt,
@@ -137,6 +142,7 @@ class Invoice {
       date: date ?? this.date,
       dueDate: dueDate ?? this.dueDate,
       billingAddress: billingAddress ?? this.billingAddress,
+      note: note ?? this.note,
       items: items ?? this.items,
       currency: currency ?? this.currency,
       createdAt: createdAt ?? this.createdAt,
