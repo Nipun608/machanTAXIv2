@@ -1,0 +1,622 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:taxiapp/models/customer_model.dart';
+import 'package:taxiapp/models/invoice_model.dart';
+import 'package:taxiapp/providers/auth_provider.dart';
+import 'package:taxiapp/providers/invoice_provider.dart';
+import 'package:taxiapp/screens/invoices/invoice_pdf_viewer_screen.dart';
+import 'package:taxiapp/utils/constants.dart';
+import 'package:taxiapp/utils/theme.dart';
+
+/// Comprehensive invoice creation screen
+class CreateInvoiceScreen extends StatefulWidget {
+  final Customer customer;
+  final Invoice? invoice;
+
+  const CreateInvoiceScreen({super.key, required this.customer, this.invoice});
+
+  @override
+  State<CreateInvoiceScreen> createState() => _CreateInvoiceScreenState();
+}
+
+class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  DateTime _invoiceDate = DateTime.now();
+  DateTime? _dueDate;
+  final _billingAddressController = TextEditingController();
+
+  // For adding items
+  final _descriptionController = TextEditingController();
+  final _quantityController = TextEditingController(text: '1');
+  final _unitPriceController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.invoice != null) {
+      // Edit Mode
+      _invoiceDate = widget.invoice!.date;
+      _dueDate = widget.invoice!.dueDate;
+      _billingAddressController.text = widget.invoice!.billingAddress ?? '';
+
+      // Populate provider
+      Future.microtask(() {
+        Provider.of<InvoiceProvider>(
+          context,
+          listen: false,
+        ).populateCurrentInvoice(widget.invoice!);
+      });
+    } else {
+      // Create Mode
+      _dueDate = DateTime.now();
+      // Clear any previous invoice data
+      Future.microtask(() {
+        Provider.of<InvoiceProvider>(
+          context,
+          listen: false,
+        ).clearCurrentInvoice();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _billingAddressController.dispose();
+    _descriptionController.dispose();
+    _quantityController.dispose();
+    _unitPriceController.dispose();
+    super.dispose();
+  }
+
+  void _addItem() {
+    if (_descriptionController.text.trim().isEmpty ||
+        _quantityController.text.trim().isEmpty ||
+        _unitPriceController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please all fill item fields'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final quantity = int.tryParse(_quantityController.text);
+    final unitPrice = double.tryParse(_unitPriceController.text);
+
+    if (quantity == null || quantity <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid quantity'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (unitPrice == null || unitPrice <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid unit price'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final invoiceProvider = Provider.of<InvoiceProvider>(
+      context,
+      listen: false,
+    );
+    final item = invoiceProvider.createNewItem(
+      description: _descriptionController.text.trim(),
+      quantity: quantity,
+      unitPrice: unitPrice,
+    );
+
+    invoiceProvider.addInvoiceItem(item);
+
+    // Clear fields
+    _descriptionController.clear();
+    _quantityController.text = '1';
+    _unitPriceController.clear();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Item added'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
+  Future<void> _createInvoice() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final invoiceProvider = Provider.of<InvoiceProvider>(
+      context,
+      listen: false,
+    );
+
+    if (authProvider.userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('User not authenticated'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (invoiceProvider.currentInvoiceItems.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add at least one item'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    Invoice? resultInvoice;
+
+    if (widget.invoice != null) {
+      // Update existing invoice
+      resultInvoice = await invoiceProvider.updateInvoice(
+        originalInvoice: widget.invoice!,
+        date: _invoiceDate,
+        dueDate: _dueDate,
+        billingAddress: _billingAddressController.text.trim().isNotEmpty
+            ? _billingAddressController.text.trim()
+            : null,
+      );
+    } else {
+      // Create new invoice
+      resultInvoice = await invoiceProvider.createInvoice(
+        customerId: widget.customer.id,
+        customerName: widget.customer.name,
+        customerEmail: widget.customer.email,
+        customerPhone: widget.customer.contactNumber,
+        userId: authProvider.userId!,
+        date: _invoiceDate,
+        dueDate: _dueDate,
+        billingAddress: _billingAddressController.text.trim().isNotEmpty
+            ? _billingAddressController.text.trim()
+            : null,
+      );
+    }
+
+    if (!mounted) return;
+
+    if (resultInvoice != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.invoice != null
+                ? 'Invoice updated successfully'
+                : 'Invoice created successfully',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // Navigate to PDF viewer
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => InvoicePdfViewerScreen(invoice: resultInvoice!),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            invoiceProvider.errorMessage ??
+                (widget.invoice != null
+                    ? 'Failed to update invoice'
+                    : 'Failed to create invoice'),
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.invoice != null ? 'Edit Invoice' : 'Create Invoice'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Customer Info Card
+              Card(
+                color: AppTheme.primaryLight.withOpacity(0.1),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bill To',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        widget.customer.name,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        widget.customer.email,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Invoice Info Card
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Invoice Information',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Invoice Date
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.calendar_today),
+                        title: const Text('Invoice Date'),
+                        subtitle: Text(
+                          '${_invoiceDate.year}-${_invoiceDate.month.toString().padLeft(2, '0')}-${_invoiceDate.day.toString().padLeft(2, '0')}',
+                        ),
+                        onTap: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate: _invoiceDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2100),
+                          );
+                          if (date != null) {
+                            setState(() => _invoiceDate = date);
+                          }
+                        },
+                      ),
+
+                      // Due Date
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.event),
+                        title: const Text('Due Date'),
+                        subtitle: Text(
+                          _dueDate != null
+                              ? '${_dueDate!.year}-${_dueDate!.month.toString().padLeft(2, '0')}-${_dueDate!.day.toString().padLeft(2, '0')}'
+                              : 'Select Date',
+                        ),
+                        trailing: _dueDate != null
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () =>
+                                    setState(() => _dueDate = null),
+                              )
+                            : null,
+                        onTap: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate:
+                                _dueDate ??
+                                _invoiceDate.add(const Duration(days: 30)),
+                            firstDate: _invoiceDate,
+                            lastDate: DateTime(2100),
+                          );
+                          if (date != null) {
+                            setState(() => _dueDate = date);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Billing Address Card (Optional)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Billing Address (Optional)',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _billingAddressController,
+                        decoration: const InputDecoration(
+                          hintText: 'Enter billing address',
+                        ),
+                        maxLines: 3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Items Card
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Items',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Add Item Section
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceColor,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextFormField(
+                              controller: _descriptionController,
+                              decoration: const InputDecoration(
+                                labelText: 'Description',
+                                filled: true,
+                                fillColor: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _quantityController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Quantity',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _unitPriceController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Unit Price',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                    ),
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton.icon(
+                              onPressed: _addItem,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add Item'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Items List
+                      Consumer<InvoiceProvider>(
+                        builder: (context, invoiceProvider, child) {
+                          if (invoiceProvider.currentInvoiceItems.isEmpty) {
+                            return Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  'No items added yet',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
+                            );
+                          }
+
+                          return Column(
+                            children: invoiceProvider.currentInvoiceItems.map((
+                              item,
+                            ) {
+                              final symbol =
+                                  AppConstants.currencySymbols[invoiceProvider
+                                      .selectedCurrency] ??
+                                  '';
+                              return Card(
+                                color: Colors.white,
+                                margin: const EdgeInsets.only(bottom: 8),
+                                child: ListTile(
+                                  title: Text(item.description),
+                                  subtitle: Text(
+                                    'Qty: ${item.quantity} × $symbol${item.unitPrice.toStringAsFixed(2)}',
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '$symbol${item.total.toStringAsFixed(2)}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.delete,
+                                          color: Colors.red,
+                                        ),
+                                        onPressed: () {
+                                          invoiceProvider.removeInvoiceItem(
+                                            item.id,
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Summary Card
+              Consumer<InvoiceProvider>(
+                builder: (context, invoiceProvider, child) {
+                  return Card(
+                    color: AppTheme.primaryColor,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Currency',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(color: Colors.white),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Currency Selector
+                          Row(
+                            children: AppConstants.currencies.map((currency) {
+                              final isSelected =
+                                  invoiceProvider.selectedCurrency == currency;
+                              return Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ElevatedButton(
+                                    onPressed: () {
+                                      invoiceProvider.setSelectedCurrency(
+                                        currency,
+                                      );
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: isSelected
+                                          ? Colors.white
+                                          : AppTheme.currencyUnselected,
+                                      foregroundColor: isSelected
+                                          ? AppTheme.primaryColor
+                                          : AppTheme.textSecondary,
+                                    ),
+                                    child: Text(currency),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Subtotal
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'SUBTOTAL',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                              Text(
+                                invoiceProvider.formattedSubtotal,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 24),
+
+              // Create Invoice Button
+              Consumer<InvoiceProvider>(
+                builder: (context, invoiceProvider, child) {
+                  return ElevatedButton(
+                    onPressed: invoiceProvider.isLoading
+                        ? null
+                        : _createInvoice,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.accentColor,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: invoiceProvider.isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            widget.invoice != null
+                                ? 'UPDATE INVOICE'
+                                : 'CREATE INVOICE',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

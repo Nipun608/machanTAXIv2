@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "380457786900",
+    "project_id": "machantaxi-c96d6",
+    "storage_bucket": "machantaxi-c96d6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:380457786900:android:5586c5703b9faa71d49101",
+        "android_client_info": {
+          "package_name": "com.machantaxi.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "380457786900-j92n8qirgctqujgdpthrfv4kijc0v9hq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.machantaxi.app",
+            "certificate_hash": "c7a4662081605f38ec717b4a51e9d52e423853c3"
+          }
+        },
+        {
+          "client_id": "380457786900-4s9ntncjti4j757nsc3eef55t4m2f16b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-lkZxYY0S-dqLF46XjQCtyy46_04xN6E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "380457786900-4s9ntncjti4j757nsc3eef55t4m2f16b.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
