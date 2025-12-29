@@ -102,12 +102,67 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
   }
 
   Future<void> _handleDelete() async {
+    // Get invoice count for this customer
+    final invoiceProvider = Provider.of<InvoiceProvider>(
+      context,
+      listen: false,
+    );
+    await invoiceProvider.loadCustomerInvoices(widget.customer.id);
+    final invoiceCount = invoiceProvider.invoices.length;
+
+    if (!mounted) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Customer'),
-        content: const Text(
-          'Are you sure you want to delete this customer? This action cannot be undone.',
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('Delete Customer'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Are you sure you want to delete ${widget.customer.name}?',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            if (invoiceCount > 0) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      color: Colors.orange,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'This will also delete $invoiceCount ${invoiceCount == 1 ? 'invoice' : 'invoices'} associated with this customer.',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            const Text(
+              'This action cannot be undone.',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w500),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -281,7 +336,7 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
             ),
           ),
 
-          // Invoices List
+          // Invoices Tabs
           Expanded(
             child: Consumer<InvoiceProvider>(
               builder: (context, invoiceProvider, child) {
@@ -289,50 +344,57 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
+                final pendingInvoices =
+                    invoiceProvider.invoices
+                        .where((inv) => inv.status != 'paid')
+                        .toList()
+                      ..sort((a, b) {
+                        // Handle null due dates - put them at the end
+                        if (a.dueDate == null && b.dueDate == null) return 0;
+                        if (a.dueDate == null) return 1;
+                        if (b.dueDate == null) return -1;
+                        // Sort by closest date first
+                        return a.dueDate!.compareTo(b.dueDate!);
+                      });
+                final paidInvoices = invoiceProvider.invoices
+                    .where((inv) => inv.status == 'paid')
+                    .toList();
+
                 if (invoiceProvider.invoices.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.receipt_long_outlined,
-                          size: 80,
-                          color: AppTheme.textLight,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No invoices yet',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Tap "Create Invoice" to get started',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  );
+                  return _buildEmptyState();
                 }
 
-                return ListView.builder(
-                  itemCount: invoiceProvider.invoices.length,
-                  itemBuilder: (context, index) {
-                    final invoice = invoiceProvider.invoices[index];
-                    return InvoiceCard(
-                      invoice: invoice,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                InvoicePdfViewerScreen(invoice: invoice),
-                          ),
-                        );
-                      },
-                      onEdit: () => _handleEditInvoice(invoice),
-                      onDelete: () =>
-                          _handleDeleteInvoice(invoice, invoiceProvider),
-                    );
-                  },
+                return DefaultTabController(
+                  length: 2,
+                  child: Column(
+                    children: [
+                      TabBar(
+                        labelColor: AppTheme.primaryColor,
+                        unselectedLabelColor: AppTheme.textSecondary,
+                        indicatorColor: AppTheme.primaryColor,
+                        tabs: [
+                          Tab(text: 'Pending (${pendingInvoices.length})'),
+                          Tab(text: 'History (${paidInvoices.length})'),
+                        ],
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _buildInvoiceList(
+                              pendingInvoices,
+                              invoiceProvider,
+                              isPending: true,
+                            ),
+                            _buildInvoiceList(
+                              paidInvoices,
+                              invoiceProvider,
+                              isPending: false,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -340,6 +402,119 @@ class _CustomerDetailsScreenState extends State<CustomerDetailsScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.receipt_long_outlined,
+            size: 80,
+            color: AppTheme.textLight,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No invoices yet',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Tap "Create Invoice" to get started',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInvoiceList(
+    List<Invoice> invoices,
+    InvoiceProvider provider, {
+    required bool isPending,
+  }) {
+    if (invoices.isEmpty) {
+      return Center(
+        child: Text(
+          isPending ? 'No pending invoices' : 'No payment history',
+          style: TextStyle(color: AppTheme.textSecondary),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: invoices.length,
+      padding: const EdgeInsets.all(8),
+      itemBuilder: (context, index) {
+        final invoice = invoices[index];
+        return InvoiceCard(
+          invoice: invoice,
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => InvoicePdfViewerScreen(invoice: invoice),
+              ),
+            );
+          },
+          onEdit: isPending ? () => _handleEditInvoice(invoice) : null,
+          onDelete: () => _handleDeleteInvoice(invoice, provider),
+          onMarkAsPaid: isPending
+              ? () => _handleMarkAsPaid(invoice, provider)
+              : null,
+        );
+      },
+    );
+  }
+
+  Future<void> _handleMarkAsPaid(
+    Invoice invoice,
+    InvoiceProvider provider,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as Paid'),
+        content: Text(
+          'Confirm that invoice ${invoice.invoiceNumber} has been paid? This will move it to history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.successColor,
+            ),
+            child: const Text('Confirm Paid'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    if (!mounted) return;
+    final success = await provider.markAsPaid(invoice);
+
+    if (!mounted) return;
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invoice marked as paid'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(provider.errorMessage ?? 'Failed to update invoice'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   Widget _buildInfoRow(IconData icon, String label, String value) {

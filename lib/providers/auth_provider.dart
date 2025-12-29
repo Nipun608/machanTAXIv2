@@ -8,7 +8,7 @@ class AuthProvider with ChangeNotifier {
   // Hardcoded ID to keep data consistent for the single user
   final String _staticUserId = 'taxi_admin';
 
-  bool _isLoading = false;
+  final bool _isLoading = false;
   String? _errorMessage;
 
   // Getters

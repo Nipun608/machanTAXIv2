@@ -212,8 +212,9 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab> {
               ),
               obscureText: true,
               validator: (v) {
-                if (v != _newPasswordController.text)
+                if (v != _newPasswordController.text) {
                   return 'Passwords do not match';
+                }
                 return null;
               },
             ),

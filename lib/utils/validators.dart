@@ -39,12 +39,12 @@ class Validators {
     // Remove spaces and special characters
     final cleanedValue = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
 
-    // Check for Sri Lankan phone numbers
-    // Formats: 0771234567, +94771234567, 94771234567
-    final phoneRegex = RegExp(r'^(?:\+94|94|0)?[1-9]\d{8}$');
+    // Allow any number with 9 or more digits (to accommodate various country codes), optionally starting with +
+    // We expect user to potentially enter +94... or 077...
+    final phoneRegex = RegExp(r'^\+?[0-9]{9,}$');
 
     if (!phoneRegex.hasMatch(cleanedValue)) {
-      return 'Please enter a valid phone number';
+      return 'Please enter a valid phone number (e.g., +9477... or 077...)';
     }
 
     return null;

@@ -8,6 +8,7 @@ class InvoiceCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onMarkAsPaid;
 
   const InvoiceCard({
     super.key,
@@ -15,6 +16,7 @@ class InvoiceCard extends StatelessWidget {
     required this.onTap,
     this.onEdit,
     this.onDelete,
+    this.onMarkAsPaid,
   });
 
   @override
@@ -36,10 +38,12 @@ class InvoiceCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       invoice.invoiceNumber,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppTheme.primaryColor,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Container(
@@ -48,23 +52,33 @@ class InvoiceCard extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: invoice.isOverdue
+                      color: invoice.status == 'paid'
+                          ? AppTheme.successColor.withOpacity(0.1)
+                          : invoice.isOverdue
                           ? AppTheme.errorColor.withOpacity(0.1)
-                          : AppTheme.successColor.withOpacity(0.1),
+                          : Colors.orange.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      invoice.isOverdue ? 'OVERDUE' : 'ACTIVE',
+                      invoice.status == 'paid'
+                          ? 'PAID'
+                          : invoice.isOverdue
+                          ? 'OVERDUE'
+                          : 'PENDING',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: invoice.isOverdue
+                        color: invoice.status == 'paid'
+                            ? AppTheme.successColor
+                            : invoice.isOverdue
                             ? AppTheme.errorColor
-                            : AppTheme.successColor,
+                            : Colors.orange,
                       ),
                     ),
                   ),
-                  if (onEdit != null || onDelete != null)
+                  if (onEdit != null ||
+                      onDelete != null ||
+                      onMarkAsPaid != null)
                     PopupMenuButton<String>(
                       icon: Icon(
                         Icons.more_vert,
@@ -75,10 +89,31 @@ class InvoiceCard extends StatelessWidget {
                           onEdit!();
                         } else if (value == 'delete' && onDelete != null) {
                           onDelete!();
+                        } else if (value == 'mark_paid' &&
+                            onMarkAsPaid != null) {
+                          onMarkAsPaid!();
                         }
                       },
                       itemBuilder: (BuildContext context) => [
-                        if (onEdit != null)
+                        if (onMarkAsPaid != null && invoice.status != 'paid')
+                          const PopupMenuItem<String>(
+                            value: 'mark_paid',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline,
+                                  size: 20,
+                                  color: Colors.green,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Mark as Paid',
+                                  style: TextStyle(color: Colors.green),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (onEdit != null && invoice.status != 'paid')
                           const PopupMenuItem<String>(
                             value: 'edit',
                             child: Row(

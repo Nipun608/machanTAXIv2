@@ -62,18 +62,24 @@ class _AddEditCustomerScreenState extends State<AddEditCustomerScreen> {
       return;
     }
 
+    String contactNumber = _contactController.text.trim();
+    // Start with + if not present, as requested for country codes -- REMOVED as per user request
+    // if (contactNumber.isNotEmpty && !contactNumber.startsWith('+')) {
+    //   contactNumber = '+$contactNumber';
+    // }
+
     final customer = isEditing
         ? widget.customer!.copyWith(
             name: _nameController.text.trim(),
             email: _emailController.text.trim(),
-            contactNumber: _contactController.text.trim(),
+            contactNumber: contactNumber,
             updatedAt: DateTime.now(),
           )
         : Customer(
             id: '', // Will be set by Firestore
             name: _nameController.text.trim(),
             email: _emailController.text.trim(),
-            contactNumber: _contactController.text.trim(),
+            contactNumber: contactNumber,
             createdAt: DateTime.now(),
             userId: authProvider.userId!,
           );
@@ -153,9 +159,9 @@ class _AddEditCustomerScreenState extends State<AddEditCustomerScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Contact Number',
                     prefixIcon: Icon(Icons.phone_outlined),
-                    hintText: '0771234567',
+                    hintText: '+94771234567',
                   ),
-                  keyboardType: TextInputType.phone,
+                  keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.done,
                   validator: Validators.validatePhoneNumber,
                   onFieldSubmitted: (_) => _handleSubmit(),

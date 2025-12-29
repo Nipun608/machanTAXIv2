@@ -11,16 +11,26 @@ import 'package:url_launcher/url_launcher.dart';
 /// Service for generating and managing invoice PDFs
 class PdfService {
   /// Generate invoice PDF
-  Future<Uint8List> generateInvoicePdf(Invoice invoice) async {
+  Future<Uint8List> generateInvoicePdf(
+    Invoice invoice, {
+    bool isReceipt = false,
+  }) async {
     final pdf = pw.Document();
 
     // Generate payment URL first (async operation)
-    String paymentUrl;
-    try {
-      paymentUrl = await invoice.generatePaymentUrl();
-    } catch (e) {
-      // If payment URL generation fails, use a fallback message
-      paymentUrl = 'Payment URL generation failed: $e';
+    // Only needed if NOT a receipt and status is pending (or user just wants links)
+    String paymentUrl = '';
+    if (!isReceipt && invoice.paymentGateway != 'HNB') {
+      try {
+        if (invoice.paymentLink != null && invoice.paymentLink!.isNotEmpty) {
+          paymentUrl = invoice.paymentLink!;
+        } else {
+          // Fallback if link is missing (shouldn't happen with new logic, but safe to keep)
+          paymentUrl = await invoice.generatePaymentUrl();
+        }
+      } catch (e) {
+        paymentUrl = 'Payment URL generation failed: $e';
+      }
     }
 
     // Add page to PDF
@@ -29,9 +39,9 @@ class PdfService {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (context) => [
-          _buildHeader(),
+          _buildHeader(isReceipt: isReceipt),
           pw.SizedBox(height: 20),
-          _buildCombinedInfo(invoice),
+          _buildCombinedInfo(invoice, isReceipt: isReceipt),
           pw.SizedBox(height: 30),
           _buildItemsTable(invoice),
           pw.SizedBox(height: 20),
@@ -39,7 +49,9 @@ class PdfService {
           pw.SizedBox(height: 20),
           _buildNoteSection(invoice),
           pw.SizedBox(height: 30),
-          _buildPaymentInfo(invoice, paymentUrl),
+          isReceipt
+              ? _buildPaidStamp(invoice)
+              : _buildPaymentInfo(invoice, paymentUrl),
           _buildTermsAndConditions(invoice),
         ],
         footer: (context) => _buildFooter(context),
@@ -47,6 +59,42 @@ class PdfService {
     );
 
     return pdf.save();
+  }
+
+  /// Build Paid Stamp
+  pw.Widget _buildPaidStamp(Invoice invoice) {
+    return pw.Container(
+      width: double.infinity,
+      alignment: pw.Alignment.center,
+      padding: const pw.EdgeInsets.all(20),
+      margin: const pw.EdgeInsets.symmetric(vertical: 20),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.green, width: 2),
+        borderRadius: pw.BorderRadius.circular(10),
+      ),
+      child: pw.Column(
+        children: [
+          pw.Text(
+            'PAID',
+            style: pw.TextStyle(
+              fontSize: 40,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.green,
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          if (invoice.status == 'paid')
+            pw.Text(
+              'Thank you for your business!',
+              style: pw.TextStyle(
+                fontSize: 12,
+                color: PdfColors.green,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   /// Build Note Section
@@ -85,7 +133,7 @@ class PdfService {
   }
 
   /// Build PDF header with company info
-  pw.Widget _buildHeader() {
+  pw.Widget _buildHeader({bool isReceipt = false}) {
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border(
@@ -127,11 +175,11 @@ class PdfService {
             ],
           ),
           pw.Text(
-            'INVOICE',
+            isReceipt ? 'RECEIPT' : 'INVOICE',
             style: pw.TextStyle(
               fontSize: 32,
               fontWeight: pw.FontWeight.bold,
-              color: PdfColor.fromHex('#1E3A8A'),
+              color: isReceipt ? PdfColors.green : PdfColor.fromHex('#1E3A8A'),
             ),
           ),
         ],
@@ -140,7 +188,7 @@ class PdfService {
   }
 
   /// Build combined customer and invoice info section
-  pw.Widget _buildCombinedInfo(Invoice invoice) {
+  pw.Widget _buildCombinedInfo(Invoice invoice, {bool isReceipt = false}) {
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -189,7 +237,7 @@ class PdfService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  'INVOICE DETAILS',
+                  isReceipt ? 'RECEIPT DETAILS' : 'INVOICE DETAILS',
                   style: pw.TextStyle(
                     fontSize: 10,
                     fontWeight: pw.FontWeight.bold,
@@ -200,9 +248,18 @@ class PdfService {
                 _buildInfoRow('Invoice Number:', invoice.invoiceNumber),
                 pw.SizedBox(height: 4),
                 _buildInfoRow('Invoice Date:', invoice.formattedDate),
-                if (invoice.formattedDueDate != null) ...[
+                if (invoice.formattedDueDate != null && !isReceipt) ...[
                   pw.SizedBox(height: 4),
                   _buildInfoRow('Due Date:', invoice.formattedDueDate!),
+                ],
+                if (isReceipt) ...[
+                  pw.SizedBox(height: 4),
+                  _buildInfoRow('Payment Method:', invoice.paymentGateway),
+                  pw.SizedBox(height: 4),
+                  _buildInfoRow(
+                    'Status:',
+                    'PAID',
+                  ), // Explicitly show status on receipt
                 ],
               ],
             ),
@@ -285,6 +342,34 @@ class PdfService {
 
   /// Build payment information section
   pw.Widget _buildPaymentInfo(Invoice invoice, String paymentUrl) {
+    if (invoice.paymentGateway == 'HNB') {
+      return pw.Container(
+        padding: const pw.EdgeInsets.all(16),
+        decoration: pw.BoxDecoration(
+          color: PdfColor.fromHex('#F0F9FF'), // Very light blue
+          borderRadius: pw.BorderRadius.circular(8),
+          border: pw.Border.all(color: PdfColor.fromHex('#BAE6FD')),
+        ),
+        child: pw.Center(
+          child: pw.Text(
+            'Please check your WhatsApp message for a secure online payment link.',
+            style: pw.TextStyle(
+              fontSize: 12,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColor.fromHex('#1E3A8A'),
+            ),
+            textAlign: pw.TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    // Check if it's a valid URL (http/https, file, or data URL)
+    final isValidUrl =
+        paymentUrl.startsWith('http') ||
+        paymentUrl.startsWith('file://') ||
+        paymentUrl.startsWith('data:');
+
     return pw.Container(
       padding: const pw.EdgeInsets.all(16),
       decoration: pw.BoxDecoration(
@@ -307,7 +392,7 @@ class PdfService {
 
           // Centered Action Button
           pw.Center(
-            child: paymentUrl.startsWith('http')
+            child: isValidUrl
                 ? pw.UrlLink(
                     destination: paymentUrl,
                     child: pw.Container(
@@ -348,10 +433,11 @@ class PdfService {
           ),
           pw.SizedBox(height: 8),
           pw.Text(
-            'Click button to pay via OnePay',
+            'Click button above to pay via ${invoice.paymentGateway}',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey500),
           ),
           pw.SizedBox(height: 4),
+          // Show clickable link only for http URLs, hide data URLs (too long)
           if (paymentUrl.startsWith('http'))
             pw.UrlLink(
               destination: paymentUrl,
@@ -363,6 +449,11 @@ class PdfService {
                   decoration: pw.TextDecoration.underline,
                 ),
               ),
+            )
+          else if (paymentUrl.startsWith('data:'))
+            pw.Text(
+              'Payment link is embedded in the button above',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey500),
             )
           else
             pw.Text(
@@ -552,7 +643,10 @@ class PdfService {
                           ),
                         ),
                         pw.Expanded(
-                          child: pw.Text('Online by card.', style: bodyStyle),
+                          child: pw.Text(
+                            'Payment to the driver in cash at the end of the trip',
+                            style: bodyStyle,
+                          ),
                         ),
                       ],
                     ),
@@ -570,7 +664,7 @@ class PdfService {
                         ),
                         pw.Expanded(
                           child: pw.Text(
-                            'To the driver in cash at the end of the trip.',
+                            'We accept secure online card payments.',
                             style: bodyStyle,
                           ),
                         ),

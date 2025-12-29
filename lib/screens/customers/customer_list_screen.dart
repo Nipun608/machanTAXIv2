@@ -4,6 +4,7 @@ import 'package:taxiapp/providers/auth_provider.dart';
 import 'package:taxiapp/providers/customer_provider.dart';
 import 'package:taxiapp/screens/customers/add_edit_customer_screen.dart';
 import 'package:taxiapp/screens/customers/customer_details_screen.dart';
+import 'package:taxiapp/screens/invoices/all_pending_invoices_screen.dart';
 import 'package:taxiapp/widgets/customer_card.dart';
 import 'package:taxiapp/utils/theme.dart';
 import 'package:taxiapp/utils/constants.dart';
@@ -314,17 +315,39 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.of(context)
-              .push(
+      floatingActionButton: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          // View All Pending Invoices Button
+          FloatingActionButton.extended(
+            heroTag: 'viewPendingInvoices',
+            onPressed: () {
+              Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (context) => const AddEditCustomerScreen(),
+                  builder: (context) => const AllPendingInvoicesScreen(),
                 ),
-              )
-              .then((_) => _loadCustomers());
-        },
-        child: const Icon(Icons.add),
+              );
+            },
+            icon: const Icon(Icons.pending_actions),
+            label: const Text('Pending'),
+            backgroundColor: Colors.orange,
+          ),
+          const SizedBox(height: 12),
+          // Add Customer Button
+          FloatingActionButton(
+            heroTag: 'addCustomer',
+            onPressed: () {
+              Navigator.of(context)
+                  .push(
+                    MaterialPageRoute(
+                      builder: (context) => const AddEditCustomerScreen(),
+                    ),
+                  )
+                  .then((_) => _loadCustomers());
+            },
+            child: const Icon(Icons.add),
+          ),
+        ],
       ),
     );
   }

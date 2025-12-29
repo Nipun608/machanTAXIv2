@@ -25,8 +25,8 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
       TextEditingController(); // Assuming needed?
 
   // IPay Controllers
-  final _iPayMerchantIdController = TextEditingController();
-  final _iPayAppKeyController = TextEditingController();
+  final _iPayIntegrationTokenController = TextEditingController();
+  final _iPaySecretKeyController = TextEditingController();
 
   @override
   void initState() {
@@ -40,8 +40,8 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
     _onePayTokenController.dispose();
     _onePaySaltController.dispose();
     _onePayMonitorPassController.dispose();
-    _iPayMerchantIdController.dispose();
-    _iPayAppKeyController.dispose();
+    _iPayIntegrationTokenController.dispose();
+    _iPaySecretKeyController.dispose();
     super.dispose();
   }
 
@@ -59,8 +59,9 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
     _onePayTokenController.text = prefs.getString('onepay_token') ?? '';
     _onePaySaltController.text = prefs.getString('onepay_salt') ?? '';
 
-    _iPayMerchantIdController.text = prefs.getString('ipay_merchant_id') ?? '';
-    _iPayAppKeyController.text = prefs.getString('ipay_app_key') ?? '';
+    _iPayIntegrationTokenController.text =
+        prefs.getString('ipay_integration_token') ?? '';
+    _iPaySecretKeyController.text = prefs.getString('ipay_secret_key') ?? '';
 
     setState(() => _isLoading = false);
   }
@@ -96,12 +97,12 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
         );
 
         await prefs.setString(
-          'ipay_merchant_id',
-          encryption.decrypt(data['ipay_merchant_id'] ?? ''),
+          'ipay_integration_token',
+          encryption.decrypt(data['ipay_integration_token'] ?? ''),
         );
         await prefs.setString(
-          'ipay_app_key',
-          encryption.decrypt(data['ipay_app_key'] ?? ''),
+          'ipay_secret_key',
+          encryption.decrypt(data['ipay_secret_key'] ?? ''),
         );
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -129,10 +130,13 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
       await prefs.setString('onepay_salt', _onePaySaltController.text.trim());
 
       await prefs.setString(
-        'ipay_merchant_id',
-        _iPayMerchantIdController.text.trim(),
+        'ipay_integration_token',
+        _iPayIntegrationTokenController.text.trim(),
       );
-      await prefs.setString('ipay_app_key', _iPayAppKeyController.text.trim());
+      await prefs.setString(
+        'ipay_secret_key',
+        _iPaySecretKeyController.text.trim(),
+      );
 
       // Save Cloud
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -154,11 +158,11 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
               'onepay_salt': encryption.encrypt(
                 _onePaySaltController.text.trim(),
               ),
-              'ipay_merchant_id': encryption.encrypt(
-                _iPayMerchantIdController.text.trim(),
+              'ipay_integration_token': encryption.encrypt(
+                _iPayIntegrationTokenController.text.trim(),
               ),
-              'ipay_app_key': encryption.encrypt(
-                _iPayAppKeyController.text.trim(),
+              'ipay_secret_key': encryption.encrypt(
+                _iPaySecretKeyController.text.trim(),
               ),
               'updated_at': FieldValue.serverTimestamp(),
             });
@@ -248,17 +252,17 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    controller: _iPayMerchantIdController,
+                    controller: _iPayIntegrationTokenController,
                     decoration: const InputDecoration(
-                      labelText: 'Merchant ID',
+                      labelText: 'IPG Integration Token',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    controller: _iPayAppKeyController,
+                    controller: _iPaySecretKeyController,
                     decoration: const InputDecoration(
-                      labelText: 'App Key',
+                      labelText: 'Secret Key',
                       border: OutlineInputBorder(),
                     ),
                     obscureText: true,

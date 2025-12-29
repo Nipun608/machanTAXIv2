@@ -51,6 +51,23 @@ class InvoiceProvider with ChangeNotifier {
     }
   }
 
+  /// Load all invoices for the current user
+  Future<void> loadAllUserInvoices(String userId) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _invoices = await _invoiceService.getUserInvoices(userId);
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
   /// Set selected currency
   void setSelectedCurrency(String currency) {
     _selectedCurrency = currency;
@@ -112,6 +129,7 @@ class InvoiceProvider with ChangeNotifier {
     String? billingAddress,
     String? note,
     String paymentGateway = 'OnePay',
+    String? paymentLink, // New optional parameter
   }) async {
     if (_currentInvoiceItems.isEmpty) {
       _errorMessage = 'Please add at least one item to the invoice';
@@ -144,6 +162,7 @@ class InvoiceProvider with ChangeNotifier {
         createdAt: DateTime.now(),
         userId: userId,
         paymentGateway: paymentGateway,
+        paymentLink: paymentLink, // Save manual link if provided
       );
 
       // Save to Firestore
@@ -205,6 +224,32 @@ class InvoiceProvider with ChangeNotifier {
     }
   }
 
+  /// Mark invoice as paid
+  Future<bool> markAsPaid(Invoice invoice) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final updatedInvoice = invoice.copyWith(status: 'paid');
+      await _invoiceService.updateInvoice(updatedInvoice);
+
+      final index = _invoices.indexWhere((inv) => inv.id == invoice.id);
+      if (index != -1) {
+        _invoices[index] = updatedInvoice;
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Populate current invoice for editing
   void populateCurrentInvoice(Invoice invoice) {
     _currentInvoiceItems = List.from(invoice.items);
@@ -221,6 +266,7 @@ class InvoiceProvider with ChangeNotifier {
     String? billingAddress,
     String? note,
     String? paymentGateway,
+    String? paymentLink, // Optional manual link
   }) async {
     if (_currentInvoiceItems.isEmpty) {
       _errorMessage = 'Please add at least one item to the invoice';
@@ -234,22 +280,32 @@ class InvoiceProvider with ChangeNotifier {
 
     try {
       // Create updated invoice object
-      final updatedInvoice = originalInvoice.copyWith(
+      // We use the constructor directly instead of copyWith to ensure we can
+      // SET paymentLink to null (clearing it) if not provided.
+      // copyWith would preserve the old link if we passed null.
+      final updatedInvoice = Invoice(
+        id: originalInvoice.id,
+        invoiceNumber: originalInvoice.invoiceNumber,
+        customerId: originalInvoice.customerId,
+        customerName: originalInvoice.customerName,
+        customerEmail: originalInvoice.customerEmail,
+        customerPhone: originalInvoice.customerPhone,
         date: date,
         dueDate: dueDate,
         billingAddress: billingAddress,
         note: note,
         items: List.from(_currentInvoiceItems),
         currency: _selectedCurrency,
-        paymentGateway: paymentGateway ?? originalInvoice.paymentGateway,
-        // Keep original fields
-        invoiceNumber: originalInvoice.invoiceNumber,
-        customerId: originalInvoice.customerId,
-        customerName: originalInvoice.customerName,
-        customerEmail: originalInvoice.customerEmail,
-        customerPhone: originalInvoice.customerPhone,
-        userId: originalInvoice.userId,
         createdAt: originalInvoice.createdAt,
+        userId: originalInvoice.userId,
+        // Update gateway if provided, else keep original
+        paymentGateway: paymentGateway ?? originalInvoice.paymentGateway,
+        status: originalInvoice.status,
+        // Crucial: paymentLink is set to the passed arg (usually null).
+        // This clears any existing link, forcing regeneration
+        // on the next view, which ensures the link matches
+        // the new invoice total/details.
+        paymentLink: paymentLink,
       );
 
       // Update in Firestore
@@ -273,6 +329,36 @@ class InvoiceProvider with ChangeNotifier {
       _errorMessage = e.toString();
       notifyListeners();
       return null;
+    }
+  }
+
+  /// Get cached payment link or generate and save a new one
+  Future<String> getOrGeneratePaymentLink(Invoice invoice) async {
+    // 1. Check if link already exists
+    if (invoice.paymentLink != null && invoice.paymentLink!.isNotEmpty) {
+      return invoice.paymentLink!;
+    }
+
+    // 2. If not, generate new link
+    try {
+      final paymentLink = await invoice.generatePaymentUrl();
+
+      // 3. Save to invoice in Firestore
+      final updatedInvoice = invoice.copyWith(paymentLink: paymentLink);
+      await _invoiceService.updateInvoice(updatedInvoice);
+
+      // 4. Update local state
+      final index = _invoices.indexWhere((inv) => inv.id == invoice.id);
+      if (index != -1) {
+        _invoices[index] = updatedInvoice;
+        notifyListeners();
+      }
+
+      return paymentLink;
+    } catch (e) {
+      _errorMessage = 'Failed to generate payment link: $e';
+      notifyListeners();
+      rethrow;
     }
   }
 

@@ -112,6 +112,40 @@ class InvoiceService {
     }
   }
 
+  /// Delete all invoices for a specific customer (cascade delete)
+  Future<void> deleteCustomerInvoices(String customerId) async {
+    try {
+      // Get all invoices for this customer
+      final querySnapshot = await _firestore
+          .collection(_collection)
+          .where('customerId', isEqualTo: customerId)
+          .get();
+
+      if (querySnapshot.docs.isEmpty) return;
+
+      // Perform deletions in batches (limit 500 per batch)
+      final totalDocs = querySnapshot.docs.length;
+      int batchCount = 0;
+      WriteBatch batch = _firestore.batch();
+
+      for (var doc in querySnapshot.docs) {
+        batch.delete(doc.reference);
+        batchCount++;
+
+        // Commit batch when it reaches 500 or is the last document
+        if (batchCount % 500 == 0 || batchCount == totalDocs) {
+          await batch.commit();
+          // Start a new batch if there are more docs
+          if (batchCount != totalDocs) {
+            batch = _firestore.batch();
+          }
+        }
+      }
+    } catch (e) {
+      throw Exception('Failed to delete customer invoices: $e');
+    }
+  }
+
   /// Get a single invoice by ID
   Future<Invoice?> getInvoice(String invoiceId) async {
     try {
@@ -130,12 +164,14 @@ class InvoiceService {
     return _firestore
         .collection(_collection)
         .where('customerId', isEqualTo: customerId)
-        .orderBy('date', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs
+          // Get invoices and sort by date in app (descending - newest first)
+          final invoices = snapshot.docs
               .map((doc) => Invoice.fromFirestore(doc))
               .toList();
+          invoices.sort((a, b) => b.date.compareTo(a.date));
+          return invoices;
         });
   }
 
@@ -145,10 +181,14 @@ class InvoiceService {
       final snapshot = await _firestore
           .collection(_collection)
           .where('customerId', isEqualTo: customerId)
-          .orderBy('date', descending: true)
           .get();
 
-      return snapshot.docs.map((doc) => Invoice.fromFirestore(doc)).toList();
+      // Get invoices and sort by date in app (descending - newest first)
+      final invoices = snapshot.docs
+          .map((doc) => Invoice.fromFirestore(doc))
+          .toList();
+      invoices.sort((a, b) => b.date.compareTo(a.date));
+      return invoices;
     } catch (e) {
       throw Exception('Failed to get customer invoices: $e');
     }
@@ -159,12 +199,14 @@ class InvoiceService {
     return _firestore
         .collection(_collection)
         .where('userId', isEqualTo: userId)
-        .orderBy('date', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs
+          // Get invoices and sort by date in app (descending - newest first)
+          final invoices = snapshot.docs
               .map((doc) => Invoice.fromFirestore(doc))
               .toList();
+          invoices.sort((a, b) => b.date.compareTo(a.date));
+          return invoices;
         });
   }
 
@@ -174,10 +216,14 @@ class InvoiceService {
       final snapshot = await _firestore
           .collection(_collection)
           .where('userId', isEqualTo: userId)
-          .orderBy('date', descending: true)
           .get();
 
-      return snapshot.docs.map((doc) => Invoice.fromFirestore(doc)).toList();
+      // Get invoices and sort by date in app (descending - newest first)
+      final invoices = snapshot.docs
+          .map((doc) => Invoice.fromFirestore(doc))
+          .toList();
+      invoices.sort((a, b) => b.date.compareTo(a.date));
+      return invoices;
     } catch (e) {
       throw Exception('Failed to get invoices: $e');
     }

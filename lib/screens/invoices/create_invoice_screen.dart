@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taxiapp/models/customer_model.dart';
@@ -35,6 +36,9 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   // For invoice note
   final _noteController = TextEditingController();
 
+  // For manual payment link (iPay)
+  final _paymentLinkController = TextEditingController();
+
   bool _isOnePayAvailable = false;
   bool _isIPayAvailable = false;
 
@@ -49,6 +53,8 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
       _dueDate = widget.invoice!.dueDate;
       _billingAddressController.text = widget.invoice!.billingAddress ?? '';
       _noteController.text = widget.invoice!.note ?? '';
+      // If editing existing invoice, pre-fill link if available
+      _paymentLinkController.text = widget.invoice!.paymentLink ?? '';
 
       // Populate provider
       Future.microtask(() {
@@ -76,6 +82,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
     _descriptionController.dispose();
     _unitPriceController.dispose();
     _noteController.dispose();
+    _paymentLinkController.dispose();
     super.dispose();
   }
 
@@ -133,12 +140,12 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
     final prefs = await SharedPreferences.getInstance();
 
     final onePayId = prefs.getString('onepay_app_id');
-    final iPayId = prefs.getString('ipay_merchant_id');
+    final iPayToken = prefs.getString('ipay_integration_token');
 
     if (mounted) {
       setState(() {
         _isOnePayAvailable = onePayId != null && onePayId.isNotEmpty;
-        _isIPayAvailable = iPayId != null && iPayId.isNotEmpty;
+        _isIPayAvailable = iPayToken != null && iPayToken.isNotEmpty;
       });
 
       // Auto-select available gateway if current selection is unavailable
@@ -198,6 +205,12 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
             : null,
         note: _noteController.text.trim(),
         paymentGateway: invoiceProvider.selectedPaymentGateway,
+        // Only pass manual link if iPay. For OnePay, pass null to force regeneration.
+        paymentLink:
+            invoiceProvider.selectedPaymentGateway == 'IPay' &&
+                _paymentLinkController.text.trim().isNotEmpty
+            ? _paymentLinkController.text.trim()
+            : null,
       );
     } else {
       // Create new invoice
@@ -214,6 +227,12 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
             : null,
         note: _noteController.text.trim(),
         paymentGateway: invoiceProvider.selectedPaymentGateway,
+        // Only pass manual link if iPay
+        paymentLink:
+            invoiceProvider.selectedPaymentGateway == 'IPay' &&
+                _paymentLinkController.text.trim().isNotEmpty
+            ? _paymentLinkController.text.trim()
+            : null,
       );
     }
 
@@ -641,6 +660,98 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                                 ),
                               ],
                             ),
+
+                            // Manual Payment Link Input (Only for iPay)
+                            if (invoiceProvider.selectedPaymentGateway ==
+                                'IPay')
+                              Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Manual Payment Link (Optional)',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextFormField(
+                                            controller: _paymentLinkController,
+                                            decoration: InputDecoration(
+                                              hintText: 'Paste iPay link here',
+                                              filled: true,
+                                              fillColor: Colors.white,
+                                              border: OutlineInputBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                borderSide: BorderSide.none,
+                                              ),
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 12,
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        ElevatedButton.icon(
+                                          onPressed: () async {
+                                            final data =
+                                                await Clipboard.getData(
+                                                  Clipboard.kTextPlain,
+                                                );
+                                            if (data?.text != null) {
+                                              setState(() {
+                                                _paymentLinkController.text =
+                                                    data!.text!;
+                                              });
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text('Link pasted'),
+                                                  duration: Duration(
+                                                    seconds: 1,
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.paste),
+                                          label: const Text('Paste'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.white,
+                                            foregroundColor:
+                                                AppTheme.primaryColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'If provided, this link will be used instead of auto-generating one.',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Colors.white.withOpacity(
+                                              0.8,
+                                            ),
+                                            fontSize: 10,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -669,69 +780,186 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                               children: [
                                 // OnePay Option
                                 Expanded(
+                                  flex: 1,
                                   child: Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: ElevatedButton(
-                                      onPressed: _isOnePayAvailable
-                                          ? () {
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: SizedBox(
+                                      height: 48, // Fixed height for uniformity
+                                      child: ElevatedButton(
+                                        onPressed: _isOnePayAvailable
+                                            ? () {
+                                                invoiceProvider
+                                                    .setSelectedPaymentGateway(
+                                                      'OnePay',
+                                                    );
+                                              }
+                                            : null,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
                                               invoiceProvider
-                                                  .setSelectedPaymentGateway(
-                                                    'OnePay',
-                                                  );
-                                            }
-                                          : null,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            invoiceProvider
-                                                    .selectedPaymentGateway ==
-                                                'OnePay'
-                                            ? Colors.white
-                                            : AppTheme.currencyUnselected,
-                                        foregroundColor:
-                                            invoiceProvider
-                                                    .selectedPaymentGateway ==
-                                                'OnePay'
-                                            ? AppTheme.primaryColor
-                                            : AppTheme.textSecondary,
-                                        disabledBackgroundColor: Colors.grey
-                                            .withOpacity(0.3),
-                                        disabledForegroundColor: Colors.grey,
+                                                      .selectedPaymentGateway ==
+                                                  'OnePay'
+                                              ? Colors.white
+                                              : Colors.grey.withOpacity(0.5),
+                                          foregroundColor:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'OnePay'
+                                              ? AppTheme.primaryColor
+                                              : Colors.grey[400],
+                                          disabledBackgroundColor: Colors.grey
+                                              .withOpacity(0.3),
+                                          disabledForegroundColor: Colors.grey,
+                                          elevation:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'OnePay'
+                                              ? 2
+                                              : 0,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'OnePay',
+                                            style: TextStyle(
+                                              fontWeight:
+                                                  invoiceProvider
+                                                          .selectedPaymentGateway ==
+                                                      'OnePay'
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                      child: const Text('OnePay'),
                                     ),
                                   ),
                                 ),
                                 // IPay Option
                                 Expanded(
+                                  flex: 1,
                                   child: Padding(
-                                    padding: const EdgeInsets.only(left: 8),
-                                    child: ElevatedButton(
-                                      onPressed: _isIPayAvailable
-                                          ? () {
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: SizedBox(
+                                      height: 48, // Fixed height for uniformity
+                                      child: ElevatedButton(
+                                        onPressed: _isIPayAvailable
+                                            ? () {
+                                                invoiceProvider
+                                                    .setSelectedPaymentGateway(
+                                                      'IPay',
+                                                    );
+                                              }
+                                            : null,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
                                               invoiceProvider
-                                                  .setSelectedPaymentGateway(
-                                                    'IPay',
-                                                  );
-                                            }
-                                          : null,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            invoiceProvider
-                                                    .selectedPaymentGateway ==
-                                                'IPay'
-                                            ? Colors.white
-                                            : AppTheme.currencyUnselected,
-                                        foregroundColor:
-                                            invoiceProvider
-                                                    .selectedPaymentGateway ==
-                                                'IPay'
-                                            ? AppTheme.primaryColor
-                                            : AppTheme.textSecondary,
-                                        disabledBackgroundColor: Colors.grey
-                                            .withOpacity(0.3),
-                                        disabledForegroundColor: Colors.grey,
+                                                      .selectedPaymentGateway ==
+                                                  'IPay'
+                                              ? Colors.white
+                                              : Colors.grey.withOpacity(0.5),
+                                          foregroundColor:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'IPay'
+                                              ? AppTheme.primaryColor
+                                              : Colors.grey[400],
+                                          disabledBackgroundColor: Colors.grey
+                                              .withOpacity(0.3),
+                                          disabledForegroundColor: Colors.grey,
+                                          elevation:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'IPay'
+                                              ? 2
+                                              : 0,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'IPay',
+                                            style: TextStyle(
+                                              fontWeight:
+                                                  invoiceProvider
+                                                          .selectedPaymentGateway ==
+                                                      'IPay'
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                      child: const Text('IPay'),
+                                    ),
+                                  ),
+                                ),
+                                // HNB Option
+                                Expanded(
+                                  flex: 1,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: SizedBox(
+                                      height: 48, // Fixed height for uniformity
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          invoiceProvider
+                                              .setSelectedPaymentGateway('HNB');
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'HNB'
+                                              ? Colors.white
+                                              : Colors.grey.withOpacity(0.5),
+                                          foregroundColor:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'HNB'
+                                              ? AppTheme.primaryColor
+                                              : Colors.grey[400],
+                                          elevation:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'HNB'
+                                              ? 2
+                                              : 0,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'HNB',
+                                            style: TextStyle(
+                                              fontWeight:
+                                                  invoiceProvider
+                                                          .selectedPaymentGateway ==
+                                                      'HNB'
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

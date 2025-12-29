@@ -120,6 +120,10 @@ class CustomerProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      // First, delete all invoices for this customer (cascade delete)
+      await _invoiceService.deleteCustomerInvoices(customerId);
+
+      // Then delete the customer
       await _customerService.deleteCustomer(customerId);
       _customers.removeWhere((c) => c.id == customerId);
       searchCustomers(_searchQuery); // Refresh filtered list

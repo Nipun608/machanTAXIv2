@@ -49,6 +49,65 @@ class EmailService {
           '- ${item.description}: ${AppConstants.currencySymbols[invoice.currency]}${item.total.toStringAsFixed(2)}\n';
     }
 
+    // Determine Action Section based on status and payment gateway
+    String actionSectionHtml = '';
+    String actionSectionText = '';
+    String greetingText =
+        'Please find attached your invoice #${invoice.invoiceNumber} from $senderName.';
+
+    if (invoice.status == 'paid') {
+      greetingText =
+          'Thank you for your payment. Please find attached your receipt #${invoice.invoiceNumber} from $senderName.';
+      actionSectionText = '\nThis invoice has been paid. Thank you!\n';
+      actionSectionHtml = '''
+         <div class="content" style="text-align: center; margin: 30px 0;">
+            <h3 style="color: #10B981;">THANK YOU FOR YOUR PAYMENT</h3>
+            <p>This invoice has been fully settled.</p>
+         </div>
+       ''';
+    } else if (invoice.paymentGateway == 'HNB') {
+      actionSectionText =
+          '\nPlease check your WhatsApp message for a secure online payment link.\n';
+      actionSectionHtml = '''
+         <div class="content" style="background-color: #F0F9FF; padding: 15px; border-radius: 8px; border: 1px solid #BAE6FD; text-align: center;">
+            <p style="color: #1E3A8A; font-weight: bold; margin: 0;">Please check your WhatsApp message for a secure online payment link.</p>
+         </div>
+       ''';
+    } else {
+      actionSectionText = '\nYou can pay securely online here:\n$paymentUrl\n';
+
+      // Check if paymentUrl is a data URL (iPay)
+      if (paymentUrl.startsWith('data:')) {
+        // For iPay data URLs, direct users to the PDF
+        actionSectionHtml = '''
+  <div class="content" style="background-color: #F0F9FF; padding: 20px; border-radius: 8px; border: 1px solid #BAE6FD; text-align: center;">
+    <p style="color: #1E3A8A; font-weight: bold; font-size: 16px; margin: 0 0 10px 0;">📄 Payment Link in PDF</p>
+    <p style="color: #374151; margin: 0 0 15px 0;">Please open the attached PDF invoice and click the green <strong>"PAY SECURELY ONLINE"</strong> button to complete your payment.</p>
+    <p style="font-size: 12px; color: #6B7280; margin: 0;">The payment button in the PDF will open the secure payment page.</p>
+  </div>
+       ''';
+        actionSectionText =
+            '\nPlease open the attached PDF and click the "PAY SECURELY ONLINE" button to complete your payment.\n';
+      } else {
+        // For regular URLs (OnePay), show clickable button
+        actionSectionHtml =
+            '''
+  <div class="content">
+    <p>You can verify and pay your invoice securely online by clicking the button below:</p>
+  </div>
+
+  <div class="button-container">
+    <a href="$paymentUrl" class="button">PAY SECURELY ONLINE</a>
+  </div>
+  
+  <div class="content">
+    <p style="font-size: 12px;">If the button above doesn't work, copy and paste this link into your browser:</p>
+    <p class="link-fallback">$paymentUrl</p>
+  </div>
+       ''';
+      }
+    }
+
     // 2. Create the HTML Message with standard headers
     final message = Message()
       ..from =
@@ -59,7 +118,7 @@ class EmailService {
       ..text =
           '''Dear Customer,
 
-Please find attached your invoice #${invoice.invoiceNumber} from $senderName.
+$greetingText
 
 Invoice Details:
 ----------------
@@ -70,10 +129,7 @@ Total: ${AppConstants.currencySymbols[invoice.currency]}${invoice.subtotal.toStr
 Items:
 $itemsText
 ----------------
-
-You can pay securely online here:
-$paymentUrl
-
+$actionSectionText
 If you have any questions, please reply to this email.
 
 Thank you,
@@ -124,7 +180,7 @@ ${AppConstants.companyWebsite}'''
   
   <div class="content">
     <p>Dear Customer,</p>
-    <p>Thank you for choosing $senderName. Please find your invoice <strong>#${invoice.invoiceNumber}</strong> details below and attached to this email.</p>
+    <p>$greetingText</p>
   </div>
 
   <table class="table-container">
@@ -143,18 +199,7 @@ ${AppConstants.companyWebsite}'''
     TOTAL: ${AppConstants.currencySymbols[invoice.currency]}${invoice.subtotal.toStringAsFixed(2)}
   </div>
 
-  <div class="content">
-    <p>You can verify and pay your invoice securely online by clicking the button below:</p>
-  </div>
-
-  <div class="button-container">
-    <a href="$paymentUrl" class="button">PAY SECURELY ONLINE</a>
-  </div>
-  
-  <div class="content">
-    <p style="font-size: 12px;">If the button above doesn't work, copy and paste this link into your browser:</p>
-    <p class="link-fallback">$paymentUrl</p>
-  </div>
+  $actionSectionHtml
 
   <div class="footer">
     <p>

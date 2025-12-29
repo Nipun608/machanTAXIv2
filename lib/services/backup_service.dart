@@ -6,8 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:mailer/mailer.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:taxiapp/models/customer_model.dart';
-import 'package:taxiapp/models/invoice_model.dart';
 import 'package:taxiapp/utils/constants.dart';
 
 import 'package:taxiapp/services/email_service.dart';
@@ -17,24 +15,46 @@ class BackupService {
   static const String _lastBackupKey = 'last_backup_timestamp';
 
   /// Check if backup is needed (every 7 days) and perform it
+  /// Check if backup is needed (every 7 days) and perform it
   Future<void> checkAndPerformAutoBackup(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final lastBackupMillis = prefs.getInt(_lastBackupKey) ?? 0;
-    final lastBackup = DateTime.fromMillisecondsSinceEpoch(lastBackupMillis);
+    try {
+      // Fetch last backup timestamp from Firestore (Cloud settings)
+      final backupDoc = await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('settings')
+          .doc('backup_info')
+          .get();
 
-    // Check if 7 days have passed
-    if (DateTime.now().difference(lastBackup).inDays >= 7) {
-      debugPrint('Backup required. Last backup: $lastBackup');
-      await _performBackup(prefs, userId);
-    } else {
-      debugPrint(
-        'Backup not required. Next backup in: ${7 - DateTime.now().difference(lastBackup).inDays} days',
-      );
+      DateTime lastBackup = DateTime.fromMillisecondsSinceEpoch(0);
+
+      if (backupDoc.exists &&
+          backupDoc.data() != null &&
+          backupDoc.data()!.containsKey(_lastBackupKey)) {
+        final timestamp = backupDoc.data()![_lastBackupKey];
+        if (timestamp is Timestamp) {
+          lastBackup = timestamp.toDate();
+        } else if (timestamp is int) {
+          lastBackup = DateTime.fromMillisecondsSinceEpoch(timestamp);
+        }
+      }
+
+      // Check if 7 days have passed
+      if (DateTime.now().difference(lastBackup).inDays >= 7) {
+        debugPrint('Backup required. Last backup: $lastBackup');
+        await _performBackup(userId);
+      } else {
+        debugPrint(
+          'Backup not required. Next backup in: ${7 - DateTime.now().difference(lastBackup).inDays} days',
+        );
+      }
+    } catch (e) {
+      debugPrint('Failed to check backup status: $e');
     }
   }
 
   /// Perform the full backup process
-  Future<void> _performBackup(SharedPreferences prefs, String userId) async {
+  Future<void> _performBackup(String userId) async {
     try {
       // 1. Fetch Data
       final data = await _generateBackupData(userId);
@@ -45,8 +65,17 @@ class BackupService {
       // 3. Email File
       await _emailBackup(file);
 
-      // 4. Update Timestamp
-      await prefs.setInt(_lastBackupKey, DateTime.now().millisecondsSinceEpoch);
+      // 4. Update Timestamp in Firestore
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('settings')
+          .doc('backup_info')
+          .set({
+            _lastBackupKey: FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+
       debugPrint('Auto-backup completed successfully');
 
       // Cleanup temp file

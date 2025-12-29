@@ -20,6 +20,8 @@ class Invoice {
   final DateTime createdAt;
   final String userId; // User who created this invoice
   final String paymentGateway; // 'OnePay' or 'IPay'
+  final String status; // 'pending' or 'paid'
+  final String? paymentLink; // Cached payment link
 
   Invoice({
     required this.id,
@@ -37,6 +39,8 @@ class Invoice {
     required this.createdAt,
     required this.userId,
     this.paymentGateway = 'OnePay',
+    this.status = 'pending',
+    this.paymentLink,
   });
 
   /// Calculate subtotal from all items
@@ -63,6 +67,7 @@ class Invoice {
 
   /// Check if invoice is overdue
   bool get isOverdue {
+    if (status == 'paid') return false; // Paid invoices are never overdue
     if (dueDate == null) return false;
     return DateTime.now().isAfter(dueDate!);
   }
@@ -96,6 +101,8 @@ class Invoice {
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       userId: data['userId'] ?? '',
       paymentGateway: data['paymentGateway'] ?? 'OnePay',
+      status: data['status'] ?? 'pending',
+      paymentLink: data['paymentLink'],
     );
   }
 
@@ -117,6 +124,8 @@ class Invoice {
       'createdAt': Timestamp.fromDate(createdAt),
       'userId': userId,
       'paymentGateway': paymentGateway,
+      'status': status,
+      'paymentLink': paymentLink,
     };
   }
 
@@ -137,6 +146,8 @@ class Invoice {
     DateTime? createdAt,
     String? userId,
     String? paymentGateway,
+    String? status,
+    String? paymentLink,
   }) {
     return Invoice(
       id: id ?? this.id,
@@ -154,15 +165,21 @@ class Invoice {
       createdAt: createdAt ?? this.createdAt,
       userId: userId ?? this.userId,
       paymentGateway: paymentGateway ?? this.paymentGateway,
+      status: status ?? this.status,
+      paymentLink: paymentLink ?? this.paymentLink,
     );
   }
 
   /// Generate payment URL
   Future<String> generatePaymentUrl() async {
+    if (paymentLink != null && paymentLink!.isNotEmpty) {
+      return paymentLink!;
+    }
     try {
       if (paymentGateway == 'IPay') {
         final iPayService = IPayService();
-        return await iPayService.createTransaction(
+        // Use data URL for PDF embedding
+        return await iPayService.createPaymentDataUrl(
           invoiceNumber: invoiceNumber,
           amount: subtotal,
           currency: currency,
@@ -170,6 +187,9 @@ class Invoice {
           customerEmail: customerEmail,
           customerPhone: customerPhone ?? '',
         );
+      } else if (paymentGateway == 'HNB') {
+        // HNB does not generate a payment URL via API
+        return '';
       } else {
         // Default to OnePay
         final onePayService = OnePayService();
