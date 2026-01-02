@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:taxiapp/utils/database_seeder.dart';
-import 'package:taxiapp/screens/auth/login_screen.dart';
+import 'package:taxiapp/screens/home/home_selection_screen.dart';
 import 'package:taxiapp/utils/theme.dart';
 
 /// Screen to run database seeder for testing
@@ -22,12 +22,30 @@ class _SeederScreenState extends State<SeederScreen> {
       _result = null;
     });
 
-    final result = await _seeder.seedDatabase();
+    try {
+      final result = await _seeder.seedDatabase();
 
-    setState(() {
-      _isSeeding = false;
-      _result = result;
-    });
+      if (mounted) {
+        setState(() {
+          _isSeeding = false;
+          _result = result;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSeeding = false;
+          _result = {'success': false, 'error': e.toString()};
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error seeding database: $e'),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _clearTestData() async {
@@ -241,7 +259,8 @@ class _SeederScreenState extends State<SeederScreen> {
                           onPressed: () {
                             Navigator.of(context).pushReplacement(
                               MaterialPageRoute(
-                                builder: (context) => const LoginScreen(),
+                                builder: (context) =>
+                                    const HomeSelectionScreen(),
                               ),
                             );
                           },

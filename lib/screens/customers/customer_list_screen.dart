@@ -85,7 +85,10 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     );
 
     try {
-      final success = await BackupService().restoreData(authProvider.userId!);
+      final success = await BackupService().restoreData(
+        authProvider.userId!,
+        expectedType: 'invoice',
+      );
 
       if (!mounted) return;
       Navigator.of(context).pop(); // Hide loading

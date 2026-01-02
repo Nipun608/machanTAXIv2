@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:taxiapp/providers/auth_provider.dart';
-import 'package:taxiapp/screens/customers/customer_list_screen.dart';
+import 'package:taxiapp/screens/home/home_selection_screen.dart';
 import 'package:taxiapp/services/backup_service.dart';
 
 /// Splash screen that checks authentication state
@@ -30,9 +30,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
-    // Navigate directly to customer list (home screen)
+    // Navigate to home selection screen
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (context) => const CustomerListScreen()),
+      MaterialPageRoute(builder: (context) => const HomeSelectionScreen()),
     );
   }
 

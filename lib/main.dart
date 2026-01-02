@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:taxiapp/providers/auth_provider.dart';
 import 'package:taxiapp/providers/customer_provider.dart';
 import 'package:taxiapp/providers/invoice_provider.dart';
+import 'package:taxiapp/providers/driver_provider.dart';
+import 'package:taxiapp/providers/trip_provider.dart';
+import 'package:taxiapp/providers/notification_provider.dart';
 import 'package:taxiapp/screens/auth/splash_screen.dart';
 import 'package:taxiapp/utils/theme.dart';
 
@@ -26,6 +29,9 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CustomerProvider()),
         ChangeNotifierProvider(create: (_) => InvoiceProvider()),
+        ChangeNotifierProvider(create: (_) => DriverProvider()),
+        ChangeNotifierProvider(create: (_) => TripProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: MaterialApp(
         title: 'machanTAXI',

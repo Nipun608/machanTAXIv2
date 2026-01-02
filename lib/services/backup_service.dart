@@ -15,7 +15,6 @@ class BackupService {
   static const String _lastBackupKey = 'last_backup_timestamp';
 
   /// Check if backup is needed (every 7 days) and perform it
-  /// Check if backup is needed (every 7 days) and perform it
   Future<void> checkAndPerformAutoBackup(String userId) async {
     try {
       // Fetch last backup timestamp from Firestore (Cloud settings)
@@ -53,17 +52,30 @@ class BackupService {
     }
   }
 
-  /// Perform the full backup process
+  /// Perform the full backup process (Both Invoice and Driver files)
   Future<void> _performBackup(String userId) async {
     try {
-      // 1. Fetch Data
-      final data = await _generateBackupData(userId);
+      // 1. Generate Data
+      final invoiceData = await _generateBackupData(userId, 'invoice');
+      final driverData = await _generateBackupData(userId, 'driver');
 
-      // 2. Create JSON File
-      final file = await _writeBackupToFile(data);
+      // 2. Create JSON Files
+      final invoiceFile = await _writeBackupToFile(invoiceData, 'invoice');
+      final driverFile = await _writeBackupToFile(driverData, 'driver');
 
-      // 3. Email File
-      await _emailBackup(file);
+      // (Optional) Generate Notification Backup if needed.
+      // Current requirement: "with same way like backup options", likely means auto-backup too.
+      final notificationData = await _generateBackupData(
+        userId,
+        'notification',
+      );
+      final notificationFile = await _writeBackupToFile(
+        notificationData,
+        'notification',
+      );
+
+      // 3. Email Files
+      await _emailBackup([invoiceFile, driverFile, notificationFile]);
 
       // 4. Update Timestamp in Firestore
       await _firestore
@@ -78,59 +90,93 @@ class BackupService {
 
       debugPrint('Auto-backup completed successfully');
 
-      // Cleanup temp file
-      if (await file.exists()) {
-        await file.delete();
-      }
+      // Cleanup temp files
+      if (await invoiceFile.exists()) await invoiceFile.delete();
+      if (await driverFile.exists()) await driverFile.delete();
+      if (await notificationFile.exists()) await notificationFile.delete();
     } catch (e) {
       debugPrint('Auto-backup failed: $e');
     }
   }
 
-  /// Fetch all relevant data from Firestore
-  Future<Map<String, dynamic>> _generateBackupData(String userId) async {
-    // Fetch Customers
-    final customersSnapshot = await _firestore
-        .collection(AppConstants.customersCollection)
-        .where('userId', isEqualTo: userId)
-        .get();
-    final customers = customersSnapshot.docs.map((doc) => doc.data()).toList();
+  /// Fetch all relevant data from Firestore based on type
+  Future<Map<String, dynamic>> _generateBackupData(
+    String userId,
+    String type,
+  ) async {
+    final data = <String, dynamic>{
+      'timestamp': DateTime.now().toIso8601String(),
+      'version': '1.2',
+      'userId': userId,
+      'type': type,
+    };
 
-    // Fetch Invoices
-    final invoicesSnapshot = await _firestore
-        .collection(AppConstants.invoicesCollection)
-        .where('userId', isEqualTo: userId)
-        .get();
-    final invoices = invoicesSnapshot.docs.map((doc) => doc.data()).toList();
-
-    // Fetch Settings
+    // Common Settings
     final settingsSnapshot = await _firestore
         .collection('users')
         .doc(userId)
         .collection('settings')
         .get();
 
-    // Map settings by doc ID
     final settings = <String, dynamic>{};
     for (var doc in settingsSnapshot.docs) {
       settings[doc.id] = doc.data();
     }
+    data['settings'] = settings;
 
-    return {
-      'timestamp': DateTime.now().toIso8601String(),
-      'version': '1.1',
-      'userId': userId,
-      'customers': customers,
-      'invoices': invoices,
-      'settings': settings,
-    };
+    if (type == 'invoice') {
+      // Fetch Customers
+      final customersSnapshot = await _firestore
+          .collection(AppConstants.customersCollection)
+          .where('userId', isEqualTo: userId)
+          .get();
+      data['customers'] = customersSnapshot.docs
+          .map((doc) => doc.data())
+          .toList();
+
+      // Fetch Invoices
+      final invoicesSnapshot = await _firestore
+          .collection(AppConstants.invoicesCollection)
+          .where('userId', isEqualTo: userId)
+          .get();
+      data['invoices'] = invoicesSnapshot.docs
+          .map((doc) => doc.data())
+          .toList();
+    } else if (type == 'driver') {
+      // Fetch Drivers
+      final driversSnapshot = await _firestore
+          .collection('drivers')
+          .where('userId', isEqualTo: userId)
+          .get();
+      data['drivers'] = driversSnapshot.docs.map((doc) => doc.data()).toList();
+
+      // Fetch Trips
+      final tripsSnapshot = await _firestore
+          .collection('trips')
+          .where('userId', isEqualTo: userId)
+          .get();
+      data['trips'] = tripsSnapshot.docs.map((doc) => doc.data()).toList();
+    } else if (type == 'notification') {
+      final notificationSnapshot = await _firestore
+          .collection('notifications')
+          .where('userId', isEqualTo: userId)
+          .get();
+      data['notifications'] = notificationSnapshot.docs
+          .map((doc) => doc.data())
+          .toList();
+    }
+
+    return data;
   }
 
   /// Write data to a temporary JSON file
-  Future<File> _writeBackupToFile(Map<String, dynamic> data) async {
+  Future<File> _writeBackupToFile(
+    Map<String, dynamic> data,
+    String type,
+  ) async {
     final dir = await getTemporaryDirectory();
     final dateStr = DateTime.now().toIso8601String().split('T')[0];
-    final file = File('${dir.path}/machantaxi_backup_$dateStr.json');
+    final file = File('${dir.path}/machantaxi_${type}_backup_$dateStr.json');
 
     final jsonStr = jsonEncode(
       data,
@@ -149,8 +195,8 @@ class BackupService {
     return file;
   }
 
-  /// Send the backup file via email
-  Future<void> _emailBackup(File file) async {
+  /// Send the backup files via email
+  Future<void> _emailBackup(List<File> files) async {
     // 1. Get SMTP Settings
     final prefs = await SharedPreferences.getInstance();
     final String host = prefs.getString('smtp_host') ?? 'smtp.mailersend.net';
@@ -173,12 +219,12 @@ class BackupService {
 
     final message = Message()
       ..from = Address(senderEmail, senderName)
-      ..recipients.add(senderEmail) // Send to self (the configured sender)
+      ..recipients.add(senderEmail) // Send to self
       ..subject =
           'Data Backup: $senderName - ${DateTime.now().toString().split(' ')[0]}'
       ..text =
-          'Attached is the weekly data backup for your records.\n\nKeep this file safe. To restore, download it and use the "Restore Data" feature in the app.'
-      ..attachments.add(FileAttachment(file));
+          'Attached are the weekly data backups for your records (Invoice & Driver data).\n\nKeep these files safe. To restore, download them strings and use the "Restore Data" feature in the respective section of the app.'
+      ..attachments.addAll(files.map((f) => FileAttachment(f)));
 
     try {
       await send(message, smtpServer);
@@ -189,7 +235,8 @@ class BackupService {
   }
 
   /// Restore data from a user-selected JSON file
-  Future<bool> restoreData(String userId) async {
+  /// [expectedType] can be 'invoice' or 'driver' to ensure correct file is used
+  Future<bool> restoreData(String userId, {String? expectedType}) async {
     try {
       // 1. Pick File
       FilePickerResult? result = await FilePicker.platform.pickFiles(
@@ -205,10 +252,37 @@ class BackupService {
       final content = await file.readAsString();
       final data = jsonDecode(content) as Map<String, dynamic>;
 
-      // 2. Validate
-      if (!data.containsKey('customers') || !data.containsKey('invoices')) {
-        throw Exception('Invalid backup file format');
+      // 2. Validate Type
+      if (expectedType != null) {
+        if (data['type'] != expectedType) {
+          // Fallback check if type is missing (legacy files)
+          if (expectedType == 'invoice' &&
+              (!data.containsKey('invoices') &&
+                  !data.containsKey('customers'))) {
+            throw Exception(
+              'Invalid file type. Please upload an Invoice backup file.',
+            );
+          }
+
+          if (expectedType == 'driver' &&
+              (!data.containsKey('drivers') && !data.containsKey('trips'))) {
+            throw Exception(
+              'Invalid file type. Please upload a Driver backup file.',
+            );
+          }
+          if (expectedType == 'notification' &&
+              !data.containsKey('notifications')) {
+            throw Exception(
+              'Invalid file type. Please upload a Notification backup file.',
+            );
+          }
+        }
       }
+
+      // 2b. Validate Keys
+      // if (!data.containsKey('customers') && !data.containsKey('drivers')) {
+      //   throw Exception('Invalid backup file format');
+      // }
 
       final batch = _firestore.batch();
 
@@ -247,6 +321,47 @@ class BackupService {
         }
       }
 
+      // Restore Drivers
+      if (data.containsKey('drivers')) {
+        final drivers = (data['drivers'] as List).cast<Map<String, dynamic>>();
+        for (var docData in drivers) {
+          if (docData['userId'] != userId) continue;
+          final docRef = _firestore.collection('drivers').doc(docData['id']);
+          if (!(await docRef.get()).exists) {
+            batch.set(docRef, _convertDatesToTimestamps(docData));
+          }
+        }
+      }
+
+      // Restore Trips
+      if (data.containsKey('trips')) {
+        final trips = (data['trips'] as List).cast<Map<String, dynamic>>();
+        for (var docData in trips) {
+          if (docData['userId'] != userId) continue;
+          final docRef = _firestore.collection('trips').doc(docData['id']);
+          if (!(await docRef.get()).exists) {
+            batch.set(docRef, _convertDatesToTimestamps(docData));
+          }
+        }
+      }
+
+      // Restore Notifications
+      if (data.containsKey('notifications')) {
+        final notifications = (data['notifications'] as List)
+            .cast<Map<String, dynamic>>();
+
+        for (var docData in notifications) {
+          if (docData['userId'] != userId) continue;
+          final docRef = _firestore
+              .collection('notifications')
+              .doc(docData['id']);
+
+          if (!(await docRef.get()).exists) {
+            batch.set(docRef, _convertDatesToTimestamps(docData));
+          }
+        }
+      }
+
       // 5. Restore Settings (Insert Only)
       if (data.containsKey('settings')) {
         final settings = data['settings'] as Map<String, dynamic>;
@@ -268,7 +383,7 @@ class BackupService {
         }
       }
 
-      // 5. Commit
+      // 6. Commit
       await batch.commit();
       return true;
     } catch (e) {
