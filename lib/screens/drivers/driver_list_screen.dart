@@ -10,6 +10,7 @@ import 'package:taxiapp/services/backup_service.dart';
 import 'package:taxiapp/utils/constants.dart';
 import 'package:taxiapp/widgets/driver_card.dart';
 import 'package:taxiapp/utils/theme.dart';
+import 'package:taxiapp/screens/common/send_any_message_screen.dart';
 
 /// Main screen showing list of drivers with search
 class DriverListScreen extends StatefulWidget {
@@ -325,18 +326,36 @@ class _DriverListScreenState extends State<DriverListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'addDriver',
-        onPressed: () {
-          Navigator.of(context)
-              .push(
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton(
+            heroTag: 'sendMessage',
+            onPressed: () {
+              Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (context) => const AddEditDriverScreen(),
+                  builder: (context) => const SendAnyMessageScreen(),
                 ),
-              )
-              .then((_) => _loadDrivers());
-        },
-        child: const Icon(Icons.add),
+              );
+            },
+            backgroundColor: AppTheme.primaryColor,
+            child: const Icon(Icons.message, color: Colors.white),
+          ),
+          const SizedBox(height: 16),
+          FloatingActionButton(
+            heroTag: 'addDriver',
+            onPressed: () {
+              Navigator.of(context)
+                  .push(
+                    MaterialPageRoute(
+                      builder: (context) => const AddEditDriverScreen(),
+                    ),
+                  )
+                  .then((_) => _loadDrivers());
+            },
+            child: const Icon(Icons.add),
+          ),
+        ],
       ),
     );
   }

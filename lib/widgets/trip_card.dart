@@ -53,12 +53,12 @@ class TripCard extends StatelessWidget {
                     Colors.blue,
                   ),
                   _buildPriceInfo(
-                    'Commission',
+                    'Service Fee',
                     trip.formattedCommission,
                     Colors.orange,
                   ),
                   _buildPriceInfo(
-                    'Driver',
+                    'Driver Amount',
                     trip.formattedDriverPrice,
                     Colors.green,
                   ),

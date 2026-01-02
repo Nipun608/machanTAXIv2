@@ -85,6 +85,7 @@ class Trip {
     int? bagCount,
     String? customNote,
     String? passengerName,
+    String? pickupTime,
     String? paxDetails,
   }) {
     final sbDetails = StringBuffer();
@@ -95,10 +96,14 @@ class Trip {
       sbDetails.writeln('Customer: $passengerName');
     }
 
-    if (pickupDate != null)
-      sbDetails.writeln(
-        'Date: ${pickupDate.toString().split(' ')[0]}',
-      ); // Just YYYY-MM-DD
+    if (pickupDate != null) {
+      String dateStr = pickupDate.toString().split(' ')[0];
+      if (pickupTime != null && pickupTime.isNotEmpty) {
+        sbDetails.writeln('Date/Time: $dateStr at $pickupTime');
+      } else {
+        sbDetails.writeln('Date: $dateStr');
+      }
+    }
     if (pickupLocation != null && pickupLocation.isNotEmpty)
       sbDetails.writeln('Pickup: $pickupLocation');
     if (dropLocation != null && dropLocation.isNotEmpty)
@@ -120,11 +125,11 @@ class Trip {
     if (tripDetails.isNotEmpty) sbDetails.writeln('Details: $tripDetails');
 
     sbDetails.writeln('');
-    sbDetails.writeln('Total Amount: Rs. ${fullPrice.toStringAsFixed(2)}');
+    sbDetails.writeln('Full Amount: Rs. ${fullPrice.toStringAsFixed(2)}');
     // DO NOT SHOW COMMISSION OR DRIVER PRICE HERE
 
     sbDetails.writeln(
-      'Payment Type: ${paymentType == 'online' ? 'Online' : 'Cash'}',
+      'Payment Type: ${paymentType == 'online' ? 'Online' : 'Cash to Driver'}',
     );
 
     return sbDetails.toString();

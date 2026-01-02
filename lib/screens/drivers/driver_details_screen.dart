@@ -126,20 +126,53 @@ class _DriverDetailsScreenState extends State<DriverDetailsScreen> {
     showDialog(
       context: context,
       builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppBar(
-              title: Text(title),
-              automaticallyImplyLeading: false,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
             ),
-            Image.network(photoUrl),
+            Flexible(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Image.network(
+                  photoUrl,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('Failed to load image'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -187,22 +220,30 @@ class _DriverDetailsScreenState extends State<DriverDetailsScreen> {
                   // Name and Photo
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 40,
-                        backgroundImage: widget.driver.driverSelfieUrl != null
-                            ? NetworkImage(widget.driver.driverSelfieUrl!)
-                            : null,
-                        backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
-                        child: widget.driver.driverSelfieUrl == null
-                            ? Text(
-                                widget.driver.initials,
-                                style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.primaryColor,
-                                ),
-                              )
-                            : null,
+                      GestureDetector(
+                        onTap: () => _showPhotoDialog(
+                          widget.driver.driverSelfieUrl,
+                          'Driver Photo',
+                        ),
+                        child: CircleAvatar(
+                          radius: 40,
+                          backgroundImage: widget.driver.driverSelfieUrl != null
+                              ? NetworkImage(widget.driver.driverSelfieUrl!)
+                              : null,
+                          backgroundColor: AppTheme.primaryColor.withOpacity(
+                            0.1,
+                          ),
+                          child: widget.driver.driverSelfieUrl == null
+                              ? Text(
+                                  widget.driver.initials,
+                                  style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.primaryColor,
+                                  ),
+                                )
+                              : null,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -371,6 +412,20 @@ class _DriverDetailsScreenState extends State<DriverDetailsScreen> {
                             }
                           },
                         ),
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: const Text('Paid'),
+                          selected: _statusFilter == 'paid',
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() => _statusFilter = 'paid');
+                              Provider.of<TripProvider>(
+                                context,
+                                listen: false,
+                              ).filterByStatus('paid');
+                            }
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -410,7 +465,12 @@ class _DriverDetailsScreenState extends State<DriverDetailsScreen> {
                 return RefreshIndicator(
                   onRefresh: _loadTrips,
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.only(
+                      left: 16,
+                      right: 16,
+                      top: 16,
+                      bottom: 80, // Added padding to avoid FAB/Nav overlap
+                    ),
                     itemCount: tripProvider.trips.length,
                     itemBuilder: (context, index) {
                       final trip = tripProvider.trips[index];
