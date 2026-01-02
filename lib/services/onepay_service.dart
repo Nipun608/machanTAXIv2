@@ -89,7 +89,7 @@ class OnePayService {
         'customer_email': customerEmail,
         'customer_phone_number': phoneNumber,
         'transaction_redirect_url':
-            'https://taxiapp.com/payment-success', // Placeholder URL
+            'https://www.machantaxi.com/', // Placeholder URL
       };
 
       print('OnePay Request: ${json.encode(requestBody)}'); // Debug log

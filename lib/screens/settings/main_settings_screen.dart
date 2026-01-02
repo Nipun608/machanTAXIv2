@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:taxiapp/screens/settings/mailbox_settings_screen.dart';
 import 'package:taxiapp/screens/settings/payment_settings_tab.dart';
+import 'package:taxiapp/screens/settings/sms_settings_screen.dart';
 import 'package:taxiapp/screens/settings/security_settings_tab.dart';
 import 'package:taxiapp/utils/theme.dart';
 
@@ -15,12 +16,13 @@ class _MainSettingsScreenState extends State<MainSettingsScreen> {
   int _currentIndex = 0;
 
   final List<Widget> _tabs = [
-    const MailboxSettingsScreen(), // Will need to refactor to remove Scaffold later
+    const MailboxSettingsScreen(),
     const PaymentSettingsTab(),
+    const SmsSettingsScreen(),
     const SecuritySettingsTab(),
   ];
 
-  final List<String> _titles = ['Mailbox', 'Payments', 'Security'];
+  final List<String> _titles = ['Mailbox', 'Payments', 'SMS', 'Security'];
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +33,7 @@ class _MainSettingsScreenState extends State<MainSettingsScreen> {
         currentIndex: _currentIndex,
         selectedItemColor: AppTheme.primaryColor,
         unselectedItemColor: Colors.grey,
+        type: BottomNavigationBarType.fixed, // To show labels for >3 items
         onTap: (index) {
           setState(() {
             _currentIndex = index;
@@ -39,6 +42,7 @@ class _MainSettingsScreenState extends State<MainSettingsScreen> {
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.email), label: 'Mailbox'),
           BottomNavigationBarItem(icon: Icon(Icons.payment), label: 'Payments'),
+          BottomNavigationBarItem(icon: Icon(Icons.sms), label: 'SMS'),
           BottomNavigationBarItem(
             icon: Icon(Icons.security),
             label: 'Security',
