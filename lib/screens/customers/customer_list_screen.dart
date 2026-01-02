@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:taxiapp/screens/home/home_selection_screen.dart';
 import 'package:taxiapp/providers/auth_provider.dart';
 import 'package:taxiapp/providers/customer_provider.dart';
 import 'package:taxiapp/screens/customers/add_edit_customer_screen.dart';
@@ -170,6 +171,16 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Customers'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(
+                builder: (context) => const HomeSelectionScreen(),
+              ),
+            );
+          },
+        ),
         actions: [
           PopupMenuButton<String>(
             onSelected: (value) async {

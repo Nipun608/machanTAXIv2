@@ -6,6 +6,7 @@ import 'package:taxiapp/models/driver_model.dart';
 import 'package:taxiapp/providers/auth_provider.dart';
 import 'package:taxiapp/providers/driver_provider.dart';
 import 'package:taxiapp/services/cloudinary_service.dart'; // Changed from driver_service
+import 'package:taxiapp/services/sms_service.dart';
 
 class AddEditDriverScreen extends StatefulWidget {
   final Driver? driver;
@@ -41,6 +42,7 @@ class _AddEditDriverScreenState extends State<AddEditDriverScreen> {
 
   bool _isLoading = false;
   final _imagePicker = ImagePicker();
+  final _smsService = SmsService();
 
   @override
   void initState() {
@@ -198,6 +200,22 @@ class _AddEditDriverScreenState extends State<AddEditDriverScreen> {
           backgroundColor: Colors.green,
         ),
       );
+
+      // Send registration SMS for NEW drivers
+      if (widget.driver == null) {
+        try {
+          await _smsService.sendRichmoSms(
+            phoneNumber: newDriver.contact,
+            message: """Welcome to machanTAXI Service! 
+You are successfully registered. 
+Terms and Conditions 
+https://machantaxi.com/tos.html .""",
+          );
+        } catch (smsError) {
+          debugPrint('Failed to send registration SMS: $smsError');
+          // Don't show error to user as driver is already created
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -372,6 +390,7 @@ class _AddEditDriverScreenState extends State<AddEditDriverScreen> {
                       widget.driver == null ? 'Add Driver' : 'Update Driver',
                     ),
                   ),
+                  const SizedBox(height: 80),
                 ],
               ),
             ),

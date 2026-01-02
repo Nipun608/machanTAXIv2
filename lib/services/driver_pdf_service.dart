@@ -35,13 +35,21 @@ class DriverPdfService {
     final vehicleBack = await _resolveImage(driver.vehicleBackUrl);
     final vehicleSide = await _resolveImage(driver.vehicleSideUrl);
 
+    // Load logo from assets
+    pw.ImageProvider? logoImage;
+    try {
+      logoImage = await imageFromAssetBundle('assets/icon/pdf_logo.png');
+    } catch (e) {
+      print('Error loading logo from assets: $e');
+    }
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         theme: pw.ThemeData.withFont(base: font, bold: boldFont),
         build: (context) => [
-          _buildHeader(driver),
+          _buildHeader(driver, logoImage),
           pw.SizedBox(height: 20),
           _buildInfoSection(driver),
           pw.SizedBox(height: 20),
@@ -95,54 +103,129 @@ class DriverPdfService {
     return null;
   }
 
-  pw.Widget _buildHeader(Driver driver) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'DRIVER PROFILE',
-          style: pw.TextStyle(
-            fontSize: 24,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.blue900,
+  pw.Widget _buildHeader(Driver driver, pw.ImageProvider? logoImage) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.only(bottom: 10),
+      // decoration: const pw.BoxDecoration(
+      //   border: pw.Border(bottom: pw.BorderSide(color: PdfColors.blue900, width: 2)),
+      // ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'DRIVER PROFILE',
+                style: pw.TextStyle(
+                  fontSize: 28,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.blue900,
+                ),
+              ),
+              pw.SizedBox(height: 5),
+              pw.Text(
+                'machanTAXI Service - Official Document',
+                style: pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
+              ),
+              pw.SizedBox(height: 10),
+              pw.Text(
+                'Contact Support: 0726059000',
+                style: pw.TextStyle(
+                  fontSize: 12,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.blue700,
+                ),
+              ),
+              pw.SizedBox(height: 5),
+              pw.Text(
+                'Email: machantaxisrilanka@gmail.com',
+                style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+              ),
+            ],
           ),
-        ),
-        pw.Divider(color: PdfColors.blue900),
-      ],
+          // App Logo
+          pw.Container(
+            width: 80,
+            height: 80,
+            child: logoImage != null
+                ? pw.Image(logoImage, fit: pw.BoxFit.contain)
+                : pw.Center(
+                    child: pw.Text(
+                      'machanTAXI',
+                      style: pw.TextStyle(
+                        color: PdfColors.blue900,
+                        fontWeight: pw.FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
   pw.Widget _buildInfoSection(Driver driver) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        _buildInfoRow('Name', driver.name),
-        _buildInfoRow('ID Number', driver.idNumber),
-        _buildInfoRow('Contact', driver.contact),
-        _buildInfoRow('Address', driver.address),
-        _buildInfoRow(
-          'Registered Date',
-          driver.createdAt.toString().split(' ')[0],
-        ),
-      ],
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(15),
+      decoration: pw.BoxDecoration(
+        color: PdfColors.blue50,
+        borderRadius: pw.BorderRadius.circular(10),
+        border: pw.Border.all(color: PdfColors.blue100),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            'Personal & Vehicle Information',
+            style: pw.TextStyle(
+              fontSize: 16,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.blue800,
+            ),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Table(
+            columnWidths: {
+              0: const pw.FixedColumnWidth(120),
+              1: const pw.FlexColumnWidth(),
+            },
+            children: [
+              _buildTableRow('Full Name', driver.name),
+              _buildTableRow('ID Number', driver.idNumber),
+              _buildTableRow('Contact No', driver.contact),
+              _buildTableRow('Address', driver.address),
+              _buildTableRow(
+                'Registration Date',
+                driver.createdAt.toString().split(' ')[0],
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  pw.Widget _buildInfoRow(String label, String value) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 4),
-      child: pw.Row(
-        children: [
-          pw.SizedBox(
-            width: 100,
-            child: pw.Text(
-              '$label:',
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+  pw.TableRow _buildTableRow(String label, String value) {
+    return pw.TableRow(
+      children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 4),
+          child: pw.Text(
+            label,
+            style: pw.TextStyle(
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.grey700,
             ),
           ),
-          pw.Expanded(child: pw.Text(value)),
-        ],
-      ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 4),
+          child: pw.Text(value),
+        ),
+      ],
     );
   }
 
@@ -153,27 +236,41 @@ class DriverPdfService {
     double? height,
   }) {
     return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        pw.Container(
-          width: width,
-          height: height ?? 120,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey300),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          child: image != null
-              ? pw.Image(image, fit: pw.BoxFit.contain)
-              : pw.Center(
-                  child: pw.Text(
-                    'No Image',
-                    style: const pw.TextStyle(color: PdfColors.grey),
-                  ),
-                ),
-        ),
-        pw.SizedBox(height: 4),
         pw.Text(
           title,
-          style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+          style: pw.TextStyle(
+            fontSize: 12,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.grey800,
+          ),
+        ),
+        pw.SizedBox(height: 5),
+        pw.Container(
+          width: width ?? 150,
+          height: height ?? 150,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColors.blue200, width: 1.5),
+            borderRadius: pw.BorderRadius.circular(12),
+            color: PdfColors.grey100,
+          ),
+          child: pw.ClipRRect(
+            horizontalRadius: 10,
+            verticalRadius: 10,
+            child: image != null
+                ? pw.Image(image, fit: pw.BoxFit.cover)
+                : pw.Center(
+                    child: pw.Text(
+                      'NOT PROVIDED',
+                      style: pw.TextStyle(
+                        color: PdfColors.grey500,
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+          ),
         ),
       ],
     );

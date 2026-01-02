@@ -20,7 +20,7 @@ class AddEditTripScreen extends StatefulWidget {
 
 class _AddEditTripScreenState extends State<AddEditTripScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _tripDetailsController = TextEditingController();
+
   final _fullPriceController = TextEditingController();
   final _commissionController = TextEditingController();
   final _tripMessageController = TextEditingController();
@@ -39,6 +39,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
   List<Map<String, dynamic>> _paxGroups = []; // [{type: 'Adult', count: 1}]
 
   DateTime? _pickupDate;
+  TimeOfDay? _pickupTime;
   bool _surfBoardAvailable = false;
 
   String _paymentType = 'cash';
@@ -59,7 +60,6 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
   void initState() {
     super.initState();
     if (widget.trip != null) {
-      _tripDetailsController.text = widget.trip!.tripDetails;
       _fullPriceController.text = widget.trip!.fullPrice.toString();
       _commissionController.text = widget.trip!.commission.toString();
       _paymentType = widget.trip!.paymentType;
@@ -73,6 +73,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
       _bagCountController.text = widget.trip!.bagCount?.toString() ?? '';
       _passengerNameController.text = widget.trip!.passengerName ?? '';
       _passengerContactController.text = widget.trip!.passengerContact ?? '';
+      _pickupTime = TimeOfDay.fromDateTime(_pickupDate ?? DateTime.now());
 
       // Parse pax details if available, otherwise default to total count if > 0
       if (widget.trip!.paxDetails != null &&
@@ -111,6 +112,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
     } else {
       // Default date to now for new trips
       _pickupDate = DateTime.now();
+      _pickupTime = TimeOfDay.now();
     }
 
     // Listen to price changes to update messages
@@ -129,7 +131,6 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
 
   @override
   void dispose() {
-    _tripDetailsController.dispose();
     _fullPriceController.dispose();
     _commissionController.dispose();
     _tripMessageController.dispose();
@@ -149,7 +150,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
     final driverPrice = fullPrice - commission;
 
     _tripMessageController.text = Trip.generateTripDetailsMessage(
-      tripDetails: _tripDetailsController.text,
+      tripDetails: _customNoteController.text,
       fullPrice: fullPrice,
       commission: commission,
       driverPrice: driverPrice,
@@ -161,6 +162,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
       paxDetails: _generatePaxDetailsString(),
       bagCount: int.tryParse(_bagCountController.text),
       passengerName: _passengerNameController.text,
+      pickupTime: _pickupTime?.format(context),
       surfBoardAvailable: _surfBoardAvailable,
       customNote: _customNoteController.text,
     );
@@ -179,11 +181,22 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
     });
 
     try {
-      final trip = Trip(
+      DateTime? finalCombine;
+      if (_pickupDate != null && _pickupTime != null) {
+        finalCombine = DateTime(
+          _pickupDate!.year,
+          _pickupDate!.month,
+          _pickupDate!.day,
+          _pickupTime!.hour,
+          _pickupTime!.minute,
+        );
+      }
+
+      final newTrip = Trip(
         id: widget.trip?.id ?? '',
         driverId: widget.driver.id,
         driverName: widget.driver.name,
-        tripDetails: _tripDetailsController.text.trim(),
+        tripDetails: _customNoteController.text.trim(),
         fullPrice: double.parse(_fullPriceController.text),
         commission: double.parse(_commissionController.text),
         paymentType: _paymentType,
@@ -194,7 +207,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
         userId: authProvider.userId!,
         pickupLocation: _pickupLocationController.text.trim(),
         dropLocation: _dropLocationController.text.trim(),
-        pickupDate: _pickupDate,
+        pickupDate: finalCombine ?? _pickupDate,
         paxCount: int.tryParse(_paxCountController.text),
         bagCount: int.tryParse(_bagCountController.text),
         customNote: _customNoteController.text.trim(),
@@ -207,9 +220,9 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
       final tripProvider = Provider.of<TripProvider>(context, listen: false);
 
       if (widget.trip == null) {
-        await tripProvider.addTrip(trip);
+        await tripProvider.addTrip(newTrip);
       } else {
-        await tripProvider.updateTrip(trip);
+        await tripProvider.updateTrip(newTrip);
       }
 
       if (!mounted) return;
@@ -352,7 +365,9 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Trip marked as $newStatus'),
+            content: Text(
+              'Trip marked as ${newStatus.split('_').map((str) => str[0].toUpperCase() + str.substring(1)).join(' ')}',
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -438,7 +453,12 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: 60,
+          ),
           children: [
             // Status Indicator
             if (widget.trip != null)
@@ -450,7 +470,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                           ? Colors.blue[100]
                           : Colors.amber[100]),
                 child: Text(
-                  'Status: ${widget.trip!.status.toUpperCase()}',
+                  'Status: ${widget.trip!.status.toUpperCase().replaceAll('_', ' ')}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
@@ -483,6 +503,35 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                   _pickupDate != null
                       ? _pickupDate.toString().split(' ')[0]
                       : 'Select Date',
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // TIME PICKER
+            GestureDetector(
+              onTap: () async {
+                final picked = await showTimePicker(
+                  context: context,
+                  initialTime: _pickupTime ?? TimeOfDay.now(),
+                );
+                if (picked != null) {
+                  setState(() {
+                    _pickupTime = picked;
+                    _updateMessages();
+                  });
+                }
+              },
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Time (Pickup) *',
+                  prefixIcon: Icon(Icons.access_time),
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(
+                  _pickupTime != null
+                      ? _pickupTime!.format(context)
+                      : 'Select Time',
                 ),
               ),
             ),
@@ -630,16 +679,26 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                               ),
                             ),
                             Expanded(
-                              flex: 2,
-                              child: TextFormField(
-                                initialValue: group['count'].toString(),
-                                keyboardType: TextInputType.number,
+                              flex: 3,
+                              child: DropdownButtonFormField<int>(
+                                value: group['count'],
                                 decoration: const InputDecoration(
                                   labelText: 'Count',
                                   isDense: true,
                                   border: OutlineInputBorder(),
                                 ),
-                                onChanged: (val) => _updatePaxCount(index, val),
+                                items: List.generate(
+                                  10,
+                                  (i) => DropdownMenuItem(
+                                    value: i + 1,
+                                    child: Text('${i + 1}'),
+                                  ),
+                                ),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    _updatePaxCount(index, val.toString());
+                                  }
+                                },
                               ),
                             ),
                             IconButton(
@@ -714,29 +773,13 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Trip Details (Legacy/Additional)
-            TextFormField(
-              controller: _tripDetailsController,
-              decoration: const InputDecoration(
-                labelText: 'Trip Details *',
-                prefixIcon: Icon(Icons.description),
-              ),
-              maxLines: 3,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter trip details';
-                }
-                return null;
-              },
-              onChanged: (_) => _updateMessages(),
-            ),
             const SizedBox(height: 16),
 
             // Full Price
             TextFormField(
               controller: _fullPriceController,
               decoration: const InputDecoration(
-                labelText: 'Full Price (Rs.) *',
+                labelText: 'Full Amount (Rs.) *',
                 prefixIcon: Icon(Icons.attach_money),
               ),
               keyboardType: TextInputType.number,
@@ -757,7 +800,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
             TextFormField(
               controller: _commissionController,
               decoration: const InputDecoration(
-                labelText: 'Commission (Rs.) *',
+                labelText: 'Service Fee (Rs.) *',
                 prefixIcon: Icon(Icons.money_off),
               ),
               keyboardType: TextInputType.number,
@@ -791,7 +834,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'Driver Price:',
+                          'Driver Amount:',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         Text(
@@ -809,7 +852,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'App Owner Price:',
+                          'Service fee:',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         Text(
@@ -851,7 +894,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                 ),
                 Expanded(
                   child: RadioListTile<String>(
-                    title: const Text('Cash'),
+                    title: const Text('Cash to Driver'),
                     value: 'cash',
                     groupValue: _paymentType,
                     onChanged: (value) {

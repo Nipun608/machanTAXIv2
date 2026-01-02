@@ -46,6 +46,23 @@ class TripProvider with ChangeNotifier {
   void _applyFilters() {
     if (_statusFilter == 'all') {
       _filteredTrips = _allTrips;
+    } else if (_statusFilter == 'paid') {
+      // "Paid" = Online payments that are 'payment_received'
+      _filteredTrips = _allTrips
+          .where(
+            (trip) =>
+                trip.status == 'payment_received' &&
+                trip.paymentType == 'online',
+          )
+          .toList();
+    } else if (_statusFilter == 'payment_received') {
+      // "Payment Received" = Cash payments that are 'payment_received'
+      _filteredTrips = _allTrips
+          .where(
+            (trip) =>
+                trip.status == 'payment_received' && trip.paymentType == 'cash',
+          )
+          .toList();
     } else {
       _filteredTrips = _allTrips
           .where((trip) => trip.status == _statusFilter)
@@ -106,13 +123,67 @@ class TripProvider with ChangeNotifier {
       // 1. Ongoing -> Complete (Done)
       if (status == 'done') {
         final msg =
-            "Your driver payment of Rs. ${trip.driverPrice.toStringAsFixed(2)} is pending.";
+            """ඔබගේ ගමන් වාරයට අදාල Rs. ${trip.driverPrice.toStringAsFixed(2)} මුදල ඔබගේ බැංකු ගිණුමට අප විසින් තැන්පත් කරනු ලැබේ.
+
+කරුණාකර ඔබගේ බැංකු විස්තර අප වෙත WhatsApp මඟින් යොමු කරන්න.
+
+The amount of Rs. ${trip.driverPrice.toStringAsFixed(2)} for your trip has been deposited into your bank account.
+
+Please send your bank details to us via WhatsApp.""";
         _sendOneTimeSms(driverPhone, msg);
       }
-      // 2. Complete -> Payment Received
+      // 2. Complete -> Payment Received (Admin paying driver)
       else if (status == 'payment_received') {
         final msg =
-            "We have successfully paid your amount to your bank. Thank you.";
+            """ඔබගේ බැංකු ගිණුමට අප විසින් Rs. ${trip.driverPrice.toStringAsFixed(2)} බැර කර ඇත. 
+
+එම මුදල ඔබගේ බැංකු ගිණුමට ලැබී ඇත්දැයි කරුණාකර පරීක්ෂා කර තහවුරු කරන්න.
+
+We have transferred Rs. ${trip.driverPrice.toStringAsFixed(2)} to your bank account.
+
+Please check and confirm if the amount has been received in your account.""";
+        _sendOneTimeSms(driverPhone, msg);
+      }
+    }
+
+    // Handle ONE-TIME messages for CASH payment
+    if (trip != null && trip.paymentType == 'cash' && driverPhone != null) {
+      // 1. Ongoing -> Complete (Done)
+      if (status == 'done') {
+        final msg =
+            """ගමන්වාරය බාරගත්තටත්, එය හොඳින් ඉටු කිරීමත් සම්බන්ධයෙන් ඔබට ගොඩක් ස්තූතියි.
+
+අපගේ සේවා ගාස්තුව වන Rs. ${trip.commission.toStringAsFixed(2)} මුදල පැය 2ක් ඇතුළත ඔබට පහසු ඕනෑම බැංකුවකට බැර කර රිසිට් පත වට්සැප් මගින් අප වෙත යොමු කරන්න.
+
+අපි NTB, Sampath, Commercial, BOC, HNB සහ Cargills Food City හරහා ගෙවීම් පිළිගනිමු.
+
+විස්තර සදහා මෙම අංක අමතන්න 0726059000 / 0412288750
+
+මගියා ගමනාන්තයේ බැස්සවූ පසු පැය 2ක් ඇතුළත කොමිස් මුදල් කාරුණිකව ගෙවන්න.
+
+ඔබගේ සහයෝගයට ස්තූතියි.
+
+Thank you very much for accepting the trip and completing it successfully.
+
+Please settle our service fee of Rs. ${trip.commission.toStringAsFixed(2)} within 2 hours at any bank is convenient for you, and send the receipt to us via WhatsApp.
+
+We accept payments via NTB, Sampath, Commercial, BOC, HNB, and Cargills Food City.
+
+For more details, please contact: 0726059000 / 0412288750
+
+Kindly ensure that the commission is paid within 2 hours after the passenger has reached the destination.
+
+Thank you for your cooperation.""";
+        _sendOneTimeSms(driverPhone, msg);
+      }
+      // 2. Complete -> Payment Received (Driver paying admin)
+      else if (status == 'payment_received') {
+        final msg =
+            """ඔබ අප වෙත ගෙවු Rs. ${trip.commission.toStringAsFixed(2)} මුදල ලැබී ඇත.
+ඔබගේ සහයෝගයට ස්තූතියි!
+
+We have received your payment of Rs. ${trip.commission.toStringAsFixed(2)}.
+Thank you for your cooperation!""";
         _sendOneTimeSms(driverPhone, msg);
       }
     }
@@ -131,17 +202,34 @@ class TripProvider with ChangeNotifier {
   ) {
     if (_activeTimers.containsKey(tripId)) return; // Already running
 
-    final message =
-        "This is the commission Rs. ${commission.toStringAsFixed(2)} and transfer it.";
+    final message = """සේවා ගාස්තු ගෙවීම මතක් කිරීමයි.
+
+අපි NTB, Sampath, Commercial, BOC, HNB සහ Cargills Food City හරහා ගෙවීම් පිළිගනිමු.
+විස්තර සදහා 0726059000 / 0412288750 අමතන්න.
+
+මගියා ගමනාන්තයේ බැස්සවූ පසු පැය 2ක් ඇතුළත කොමිස් මුදල් ගෙවීමට කාරුණික වන්න. 
+
+ඔබ ගෙවීම් කර ඇත්නම්, කරුණාකර මෙම මතකදීම අත්හැර දමන්න.
+
+ඔබගේ සහයෝගයට ස්තූතියි.
+
+Payment Reminder
+
+We accept payments via NTB, Sampath, Commercial, BOC, HNB & Cargills Food City.
+For Details Call us 0726059000 / 0412288750
+
+Please kindly settle the commission within 2 hours after the passenger has reached the destination.
+
+If you have already made the payment, please disregard this reminder.
+
+Thank you for your cooperation.""";
 
     print('Starting Commission Reminder for $tripId to $phone');
 
-    // Send immediately
-    _smsService.sendRichmoSms(phoneNumber: phone, message: message).catchError((
-      e,
-    ) {
-      debugPrint('Error sending auto-SMS: $e');
-    });
+    // DO NOT SEND IMMEDIATELY - User said "send a 2 h automatic sms... until it status change"
+    // Usually "automatic sms for cash payments until..." implies periodic.
+    // The "Complete" status already sends the first message (Point 11).
+    // So the timer should start and send after 2 hours.
 
     // Schedule periodic (every 2 hours)
     _activeTimers[tripId] = Timer.periodic(const Duration(hours: 2), (timer) {

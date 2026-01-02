@@ -3,6 +3,7 @@ import 'package:taxiapp/screens/customers/customer_list_screen.dart';
 import 'package:taxiapp/screens/drivers/driver_list_screen.dart';
 import 'package:taxiapp/screens/notifications/notification_list_screen.dart';
 import 'package:taxiapp/utils/theme.dart';
+import 'package:taxiapp/widgets/app_background.dart';
 
 /// Home selection screen shown after splash
 /// Allows user to choose between Invoice and Driver modules
@@ -12,93 +13,86 @@ class HomeSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppTheme.primaryColor,
-              AppTheme.primaryColor.withOpacity(0.8),
-            ],
-          ),
-        ),
+      backgroundColor: AppTheme.primaryColor,
+      body: AppBackground(
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // App Logo/Title
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // App Logo/Title
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: Image.asset('assets/icon/app_icon.png'),
                   ),
-                  padding: const EdgeInsets.all(16),
-                  child: Image.asset('assets/icon/app_icon.png'),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'machanTAXI',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                  const SizedBox(height: 16),
+                  const Text(
+                    'machanTAXI',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Select Module',
-                  style: TextStyle(fontSize: 16, color: Colors.white70),
-                ),
-                const SizedBox(height: 60),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Select Module',
+                    style: TextStyle(fontSize: 16, color: Colors.white70),
+                  ),
+                  const SizedBox(height: 60),
 
-                // Module Selection Cards
-                _ModuleCard(
-                  icon: Icons.receipt_long,
-                  title: 'Invoice',
-                  subtitle: 'Manage customers & invoices',
-                  color: Colors.blue,
-                  onTap: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (context) => const CustomerListScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                _ModuleCard(
-                  icon: Icons.local_taxi,
-                  title: 'Driver',
-                  subtitle: 'Manage drivers & trips',
-                  color: Colors.orange,
-                  onTap: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (context) => const DriverListScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                _ModuleCard(
-                  icon: Icons.notifications,
-                  title: 'Notifications',
-                  subtitle: 'Manage notifications',
-                  color: Colors.purple,
-                  onTap: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (context) => const NotificationListScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ],
+                  // Module Selection Cards
+                  _ModuleCard(
+                    icon: Icons.receipt_long,
+                    title: 'Invoice',
+                    subtitle: 'Manage customers & invoices',
+                    color: Colors.blue,
+                    onTap: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (context) => const CustomerListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  _ModuleCard(
+                    icon: Icons.local_taxi,
+                    title: 'Driver',
+                    subtitle: 'Manage drivers & trips',
+                    color: Colors.orange,
+                    onTap: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (context) => const DriverListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  _ModuleCard(
+                    icon: Icons.notifications,
+                    title: 'Notifications',
+                    subtitle: 'Manage notifications',
+                    color: Colors.purple,
+                    onTap: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (context) => const NotificationListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
