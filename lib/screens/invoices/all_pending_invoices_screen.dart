@@ -84,15 +84,17 @@ class _AllPendingInvoicesScreenState extends State<AllPendingInvoicesScreen> {
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: _loadInvoices,
-            child: ListView.builder(
-              padding: const EdgeInsets.all(8),
-              itemCount: pendingInvoices.length,
-              itemBuilder: (context, index) {
-                final invoice = pendingInvoices[index];
-                return _buildInvoiceCard(invoice);
-              },
+          return SafeArea(
+            child: RefreshIndicator(
+              onRefresh: _loadInvoices,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(8),
+                itemCount: pendingInvoices.length,
+                itemBuilder: (context, index) {
+                  final invoice = pendingInvoices[index];
+                  return _buildInvoiceCard(invoice);
+                },
+              ),
             ),
           );
         },
@@ -331,6 +333,61 @@ class _AllPendingInvoicesScreenState extends State<AllPendingInvoicesScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Mark as Paid Button
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Mark as Paid'),
+                        content: const Text(
+                          'Are you sure you want to mark this invoice as paid?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('Confirm'),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (confirmed == true) {
+                      final success = await Provider.of<InvoiceProvider>(
+                        context,
+                        listen: false,
+                      ).markAsPaid(invoice);
+
+                      if (mounted && success) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Invoice marked as paid'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: const Text('Mark as Paid'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.successColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
                 ),
               ),
             ],

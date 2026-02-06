@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:taxiapp/models/driver_model.dart';
 import 'package:taxiapp/providers/auth_provider.dart';
@@ -266,19 +267,33 @@ class _DriverDetailsScreenState extends State<DriverDetailsScreen> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.phone,
-                                  size: 16,
-                                  color: Colors.grey,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  widget.driver.contact,
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                              ],
+                            InkWell(
+                              onLongPress: () {
+                                Clipboard.setData(
+                                  ClipboardData(text: widget.driver.contact),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Copied ${widget.driver.contact} to clipboard',
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.phone,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    widget.driver.contact,
+                                    style: const TextStyle(fontSize: 16),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),

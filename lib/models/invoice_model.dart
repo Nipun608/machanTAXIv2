@@ -200,6 +200,7 @@ class Invoice {
           customerName: customerName,
           customerEmail: customerEmail,
           customerPhone: customerPhone ?? '',
+          expiryDate: dueDate,
         );
       }
     } catch (e) {

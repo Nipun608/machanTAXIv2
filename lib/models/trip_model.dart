@@ -25,6 +25,7 @@ class Trip {
   final String? passengerName;
   final String? passengerContact;
   final String? paxDetails; // Format: "2 Adults, 1 Kids"
+  final String? driverPhone; // For persistent reminders
 
   Trip({
     required this.id,
@@ -49,6 +50,7 @@ class Trip {
     this.passengerName,
     this.passengerContact,
     this.paxDetails,
+    this.driverPhone,
   });
 
   /// Calculate driver price (full price - commission)
@@ -72,7 +74,6 @@ class Trip {
 
   /// Generate default SMS message with trip details (HIDE COMMISSION for Driver)
   static String generateTripDetailsMessage({
-    required String tripDetails,
     required double fullPrice, // This is the TOTAL the customer pays
     required double commission,
     required double driverPrice,
@@ -120,9 +121,6 @@ class Trip {
     if (bagCount != null) sbDetails.writeln('Bags: $bagCount');
     if (customNote != null && customNote.isNotEmpty)
       sbDetails.writeln('Note: $customNote');
-
-    // Original tripDetails text if any
-    if (tripDetails.isNotEmpty) sbDetails.writeln('Details: $tripDetails');
 
     sbDetails.writeln('');
     sbDetails.writeln('Full Amount: Rs. ${fullPrice.toStringAsFixed(2)}');
@@ -176,6 +174,7 @@ class Trip {
       passengerName: data['passengerName'],
       passengerContact: data['passengerContact'],
       paxDetails: data['paxDetails'],
+      driverPhone: data['driverPhone'],
     );
   }
 
@@ -205,6 +204,7 @@ class Trip {
       'passengerName': passengerName,
       'passengerContact': passengerContact,
       'paxDetails': paxDetails,
+      'driverPhone': driverPhone,
     };
   }
 
@@ -256,6 +256,7 @@ class Trip {
       passengerName: passengerName ?? this.passengerName,
       passengerContact: passengerContact ?? this.passengerContact,
       paxDetails: paxDetails ?? this.paxDetails,
+      driverPhone: driverPhone ?? this.driverPhone,
     );
   }
 
