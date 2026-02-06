@@ -103,48 +103,54 @@ class _AddEditNotificationScreenState extends State<AddEditNotificationScreen> {
               : 'Edit Notification',
         ),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                TextFormField(
-                  controller: _headingController,
-                  decoration: const InputDecoration(
-                    labelText: 'Heading',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Please enter a heading' : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _messageController,
-                  decoration: const InputDecoration(
-                    labelText: 'Message',
-                    border: OutlineInputBorder(),
-                  ),
-                  maxLines: 5,
-                  validator: (value) =>
-                      value!.isEmpty ? 'Please enter a message' : null,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _saveNotification,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  TextFormField(
+                    controller: _headingController,
+                    decoration: const InputDecoration(
+                      labelText: 'Heading',
+                      border: OutlineInputBorder(),
                     ),
-                    child: _isLoading
-                        ? const CircularProgressIndicator()
-                        : Text(widget.notification == null ? 'Save' : 'Update'),
+                    validator: (value) =>
+                        value!.isEmpty ? 'Please enter a heading' : null,
                   ),
-                ),
-                const SizedBox(height: 50), // Added spacing for navigation bar
-              ],
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _messageController,
+                    decoration: const InputDecoration(
+                      labelText: 'Message',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 5,
+                    validator: (value) =>
+                        value!.isEmpty ? 'Please enter a message' : null,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _saveNotification,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: _isLoading
+                          ? const CircularProgressIndicator()
+                          : Text(
+                              widget.notification == null ? 'Save' : 'Update',
+                            ),
+                    ),
+                  ),
+                  const SizedBox(
+                    height: 50,
+                  ), // Added spacing for navigation bar
+                ],
+              ),
             ),
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:taxiapp/providers/invoice_provider.dart';
 import 'package:taxiapp/providers/driver_provider.dart';
 import 'package:taxiapp/providers/trip_provider.dart';
 import 'package:taxiapp/providers/notification_provider.dart';
+import 'package:taxiapp/providers/message_template_provider.dart';
 import 'package:taxiapp/screens/auth/splash_screen.dart';
 import 'package:taxiapp/utils/theme.dart';
 
@@ -32,6 +33,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DriverProvider()),
         ChangeNotifierProvider(create: (_) => TripProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => MessageTemplateProvider()),
       ],
       child: MaterialApp(
         title: 'machanTAXI',

@@ -617,58 +617,29 @@ class PdfService {
           ),
           pw.SizedBox(height: 10),
 
-          // Payment
+          // 1. Payment Terms
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.SizedBox(
-                width: 100,
-                child: pw.Text('Payment:', style: headerStyle),
+                width: 110,
+                child: pw.Text('Payment Terms:', style: headerStyle),
               ),
               pw.Expanded(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    // Manual bullet for alignment
-                    pw.Row(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Container(
-                          margin: const pw.EdgeInsets.only(top: 4, right: 8),
-                          width: 4,
-                          height: 4,
-                          decoration: const pw.BoxDecoration(
-                            color: PdfColors.black,
-                            shape: pw.BoxShape.circle,
-                          ),
-                        ),
-                        pw.Expanded(
-                          child: pw.Text(
-                            'Payment to the driver in cash at the end of the trip',
-                            style: bodyStyle,
-                          ),
-                        ),
-                      ],
+                    pw.Text(
+                      'Payment to the driver must be made in cash at the end of the trip, unless otherwise agreed in advance.',
+                      style: bodyStyle,
                     ),
-                    pw.Row(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Container(
-                          margin: const pw.EdgeInsets.only(top: 4, right: 8),
-                          width: 4,
-                          height: 4,
-                          decoration: const pw.BoxDecoration(
-                            color: PdfColors.black,
-                            shape: pw.BoxShape.circle,
-                          ),
-                        ),
-                        pw.Expanded(
-                          child: pw.Text(
-                            'We accept secure online card payments.',
-                            style: bodyStyle,
-                          ),
-                        ),
-                      ],
+                    pw.Text(
+                      'We also accept secure online card payments (available on request).',
+                      style: bodyStyle,
+                    ),
+                    pw.Text(
+                      'All payments must be completed in full as per the agreed quotation and invoice.',
+                      style: bodyStyle,
                     ),
                   ],
                 ),
@@ -677,50 +648,56 @@ class PdfService {
           ),
           pw.SizedBox(height: 8),
 
-          // Cancellation & Refund
+          // 2. Accepted Currency
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.SizedBox(
-                width: 100,
+                width: 110,
+                child: pw.Text('Accepted Currency:', style: headerStyle),
+              ),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'We accept Sri Lankan Rupees (LKR) only for all payments.',
+                      style: bodyStyle,
+                    ),
+                    pw.Text(
+                      'Prices quoted in USD or EUR are for reference purposes only.',
+                      style: bodyStyle,
+                    ),
+                    pw.Text(
+                      'The final payable amount in LKR will be calculated based on the Google exchange rate on the payment date.',
+                      style: bodyStyle,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 8),
+
+          // 3. Cancellation & Refund Policy
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(
+                width: 110,
                 child: pw.Text('Cancellation & Refund:', style: headerStyle),
               ),
               pw.Expanded(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Row(
-                      children: [
-                        pw.Text(
-                          '48 hours before the trip',
-                          style: bodyStyle.copyWith(
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.Text(' -> Full refund.', style: bodyStyle),
-                      ],
+                    pw.Text(
+                      'Please note that payments are non-refundable, as arrangements are made in advance.',
+                      style: bodyStyle,
                     ),
-                    pw.Row(
-                      children: [
-                        pw.Text(
-                          '24-48 hours before the trip',
-                          style: bodyStyle.copyWith(
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.Text(' -> 50% refund.', style: bodyStyle),
-                      ],
-                    ),
-                    pw.Row(
-                      children: [
-                        pw.Text(
-                          'less than 24 hours before the trip',
-                          style: bodyStyle.copyWith(
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.Text(' -> No refund.', style: bodyStyle),
-                      ],
+                    pw.Text(
+                      'We will do our best to assist with rescheduling if needed, depending on availability.',
+                      style: bodyStyle,
                     ),
                   ],
                 ),
@@ -729,61 +706,54 @@ class PdfService {
           ),
           pw.SizedBox(height: 8),
 
-          // Liability
+          // 4. Liability Disclaimer
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.SizedBox(
-                width: 100,
-                child: pw.Text('Liability:', style: headerStyle),
+                width: 110,
+                child: pw.Text('Liability Disclaimer:', style: headerStyle),
               ),
               pw.Expanded(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'machanTAXI is not responsible for delays due to flight issues, traffic, or weather conditions, and not liable for any injuries, damages, or losses caused by road accidents.',
+                      'MachanTAXI shall not be held responsible for delays caused by factors beyond our control, including but not limited to flight delays, traffic conditions, road conditions, or weather circumstances.',
                       style: bodyStyle,
                     ),
+                    pw.SizedBox(height: 2),
                     pw.Text(
-                      'Clients are responsible for their personal belongings.',
+                      'MachanTAXI is not liable for any injuries, damages, or losses resulting from road accidents or unforeseen incidents during the journey.',
                       style: bodyStyle,
                     ),
-                    pw.UrlLink(
-                      child: pw.Text(
-                        'For full details, see Terms & Conditions',
-                        style: bodyStyle.copyWith(
-                          color: PdfColors.blue,
-                          decoration: pw.TextDecoration.underline,
-                        ),
-                      ),
-                      destination: 'https://www.machantaxi.com/tos.html',
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'Clients are solely responsible for their personal belongings at all times. MachanTAXI will not be responsible for any loss or damage to personal items left in the vehicle.',
+                      style: bodyStyle,
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          pw.SizedBox(height: 12),
+          pw.SizedBox(height: 8),
 
-          // Booking Confirmation
-          pw.Container(
-            padding: const pw.EdgeInsets.all(8),
-            decoration: pw.BoxDecoration(
-              color: PdfColor.fromHex('#F3F4F6'),
-              borderRadius: pw.BorderRadius.circular(4),
-            ),
-            child: pw.Row(
-              children: [
-                pw.Text('Booking Confirmation: ', style: headerStyle),
-                pw.Expanded(
-                  child: pw.Text(
-                    'By confirming this booking, the client agrees to all Terms & Conditions of machanTAXI.',
-                    style: bodyStyle,
-                  ),
+          // 5. Damage Clause
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(
+                width: 110,
+                child: pw.Text('Damage Clause:', style: headerStyle),
+              ),
+              pw.Expanded(
+                child: pw.Text(
+                  'In the event of any damage, loss, or excessive soiling to the vehicle caused by the client\'s actions or negligence, the client agrees to bear the full cost of repair, cleaning, or replacement, as reasonably assessed by MachanTAXI.',
+                  style: bodyStyle,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),

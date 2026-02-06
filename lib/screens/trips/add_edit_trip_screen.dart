@@ -150,7 +150,6 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
     final driverPrice = fullPrice - commission;
 
     _tripMessageController.text = Trip.generateTripDetailsMessage(
-      tripDetails: _customNoteController.text,
       fullPrice: fullPrice,
       commission: commission,
       driverPrice: driverPrice,
@@ -215,6 +214,7 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
         passengerContact: _passengerContactController.text.trim(),
         paxDetails: _generatePaxDetailsString(),
         surfBoardAvailable: _surfBoardAvailable,
+        driverPhone: widget.driver.contact,
       );
 
       final tripProvider = Provider.of<TripProvider>(context, listen: false);

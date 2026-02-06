@@ -66,6 +66,40 @@ class TripCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
+              // Driver Details (if available)
+              if (trip.driverName.isNotEmpty) ...[
+                Row(
+                  children: [
+                    const Icon(Icons.person, size: 16, color: Colors.grey),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        trip.driverName,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                    ),
+                    if (trip.driverPhone != null &&
+                        trip.driverPhone!.isNotEmpty) ...[
+                      const Icon(Icons.phone, size: 16, color: Colors.grey),
+                      const SizedBox(width: 4),
+                      Text(
+                        trip.driverPhone!,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+
               // Payment Type and Date
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

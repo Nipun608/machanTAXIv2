@@ -25,8 +25,28 @@ class TripProvider with ChangeNotifier {
     try {
       _allTrips = await _tripService.getTripsForDriver(driverId, userId);
       _applyFilters();
+      _syncReminders();
     } catch (e) {
       debugPrint('Error loading trips: $e');
+      _allTrips = [];
+      _filteredTrips = [];
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Load all trips across all drivers
+  Future<void> loadAllTrips(String userId) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      _allTrips = await _tripService.getAllTrips(userId);
+      _applyFilters();
+      _syncReminders();
+    } catch (e) {
+      debugPrint('Error loading all trips: $e');
       _allTrips = [];
       _filteredTrips = [];
     } finally {
@@ -258,6 +278,24 @@ Thank you for your cooperation.""";
     ) {
       debugPrint('Error sending SMS: $e');
     });
+  }
+
+  /// Synchronize reminders for loaded trips
+  void _syncReminders() {
+    final now = DateTime.now();
+    final sevenDaysAgo = now.subtract(const Duration(days: 7));
+
+    for (final trip in _allTrips) {
+      // Only for 'done' status, 'cash' payment, and has driverPhone
+      if (trip.status == 'done' &&
+          trip.paymentType == 'cash' &&
+          trip.driverPhone != null) {
+        // Only for trips within last 7 days to avoid spamming old ones
+        if (trip.createdAt.isAfter(sevenDaysAgo)) {
+          _startCommissionReminder(trip.id, trip.driverPhone!, trip.commission);
+        }
+      }
+    }
   }
 
   @override

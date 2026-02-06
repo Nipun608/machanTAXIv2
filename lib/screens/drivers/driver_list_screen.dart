@@ -12,6 +12,8 @@ import 'package:taxiapp/widgets/driver_card.dart';
 import 'package:taxiapp/utils/theme.dart';
 import 'package:taxiapp/screens/common/send_any_message_screen.dart';
 
+import 'package:taxiapp/screens/trips/all_trips_screen.dart';
+
 /// Main screen showing list of drivers with search
 class DriverListScreen extends StatefulWidget {
   const DriverListScreen({super.key});
@@ -329,6 +331,17 @@ class _DriverListScreenState extends State<DriverListScreen> {
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          FloatingActionButton(
+            heroTag: 'tripStatus',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const AllTripsScreen()),
+              );
+            },
+            backgroundColor: Colors.amber,
+            child: const Icon(Icons.assignment, color: Colors.black),
+          ),
+          const SizedBox(height: 16),
           FloatingActionButton(
             heroTag: 'sendMessage',
             onPressed: () {

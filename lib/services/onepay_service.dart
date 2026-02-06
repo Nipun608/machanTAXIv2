@@ -31,6 +31,7 @@ class OnePayService {
     required String customerName,
     required String customerEmail,
     required String customerPhone,
+    DateTime? expiryDate,
   }) async {
     try {
       // Fetch credentials from SharedPreferences
@@ -77,7 +78,7 @@ class OnePayService {
           : customerPhone.trim();
 
       // Prepare API request according to OnePay v3 specification
-      final requestBody = {
+      final Map<String, dynamic> requestBody = {
         'app_id': appId,
         // app_token removed from body
         'currency': currency,
@@ -91,6 +92,14 @@ class OnePayService {
         'transaction_redirect_url':
             'https://www.machantaxi.com/', // Placeholder URL
       };
+
+      // Add expiry date if provided
+      if (expiryDate != null) {
+        // Format: yyyy-MM-dd HH:mm:ss
+        final formattedExpiry =
+            '${expiryDate.year}-${expiryDate.month.toString().padLeft(2, '0')}-${expiryDate.day.toString().padLeft(2, '0')} ${expiryDate.hour.toString().padLeft(2, '0')}:${expiryDate.minute.toString().padLeft(2, '0')}:${expiryDate.second.toString().padLeft(2, '0')}';
+        requestBody['expiry_date'] = formattedExpiry;
+      }
 
       print('OnePay Request: ${json.encode(requestBody)}'); // Debug log
 

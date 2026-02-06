@@ -119,6 +119,22 @@ class TripService {
     }
   }
 
+  /// Get all trips across all drivers
+  Future<List<Trip>> getAllTrips(String userId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('trips')
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      return snapshot.docs.map((doc) => Trip.fromFirestore(doc)).toList();
+    } catch (e) {
+      throw Exception('Failed to load all trips: $e');
+    }
+  }
+
   /// Get trip statistics for a driver
   Future<Map<String, dynamic>> getDriverStats(
     String driverId,
