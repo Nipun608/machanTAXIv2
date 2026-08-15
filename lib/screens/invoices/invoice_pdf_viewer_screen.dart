@@ -13,6 +13,7 @@ import 'package:pdf/pdf.dart';
 import 'package:provider/provider.dart';
 import 'package:taxiapp/providers/invoice_provider.dart';
 import 'package:taxiapp/screens/payments/ipay_payment_screen.dart';
+import 'package:taxiapp/screens/payments/marxpay_payment_screen.dart';
 
 /// Screen to view and interact with invoice PDF
 class InvoicePdfViewerScreen extends StatefulWidget {
@@ -337,9 +338,57 @@ class _InvoicePdfViewerScreenState extends State<InvoicePdfViewerScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final uri = Uri.parse(paymentUrl);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri);
+              print(
+                'DEBUG_LOG: OPEN_LINK_CLICKED - Gateway: "${widget.invoice.paymentGateway}"',
+              );
+              if (widget.invoice.paymentGateway == 'MarxPay') {
+                print('DEBUG_LOG: STARTING_MARXPAY_FLOW');
+                final messenger = ScaffoldMessenger.of(context);
+                final navigator = Navigator.of(context);
+
+                navigator.pop(); // Close dialog first
+
+                if (!mounted) return;
+
+                final result = await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => MarxPayPaymentScreen(
+                      invoice: widget.invoice,
+                      paymentUrl: paymentUrl,
+                    ),
+                  ),
+                );
+
+                if (result == true && mounted) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Payment completed successfully!'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else if (result == 'verify' && mounted) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Payment attempt detected. Please verify success in your MarxPay portal or bank account.',
+                      ),
+                      backgroundColor: Colors.orange,
+                      duration: Duration(seconds: 10),
+                    ),
+                  );
+                } else if (result == false && mounted) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Payment was cancelled or failed.'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              } else {
+                final uri = Uri.parse(paymentUrl);
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri);
+                }
               }
             },
             child: const Text('Open Link'),

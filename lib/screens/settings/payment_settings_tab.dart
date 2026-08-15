@@ -24,9 +24,15 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
   final _onePayMonitorPassController =
       TextEditingController(); // Assuming needed?
 
-  // IPay Controllers
+  // MarxPay Controllers
+  final _marxPayApiKeyController = TextEditingController();
+  bool _marxPayIsProduction = false;
+
+  // IPay Controllers (Commented out as per user request)
+  /*
   final _iPayIntegrationTokenController = TextEditingController();
   final _iPaySecretKeyController = TextEditingController();
+  */
 
   @override
   void initState() {
@@ -36,12 +42,11 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
 
   @override
   void dispose() {
-    _onePayAppIdController.dispose();
-    _onePayTokenController.dispose();
-    _onePaySaltController.dispose();
-    _onePayMonitorPassController.dispose();
+    _marxPayApiKeyController.dispose();
+    /*
     _iPayIntegrationTokenController.dispose();
     _iPaySecretKeyController.dispose();
+    */
     super.dispose();
   }
 
@@ -59,9 +64,14 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
     _onePayTokenController.text = prefs.getString('onepay_token') ?? '';
     _onePaySaltController.text = prefs.getString('onepay_salt') ?? '';
 
+    _marxPayApiKeyController.text = prefs.getString('marxpay_api_key') ?? '';
+    _marxPayIsProduction = prefs.getBool('marxpay_is_production') ?? false;
+
+    /*
     _iPayIntegrationTokenController.text =
         prefs.getString('ipay_integration_token') ?? '';
     _iPaySecretKeyController.text = prefs.getString('ipay_secret_key') ?? '';
+    */
 
     setState(() => _isLoading = false);
   }
@@ -96,6 +106,16 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
           encryption.decrypt(data['onepay_salt'] ?? ''),
         );
 
+        await prefs.setBool(
+          'marxpay_is_production',
+          data['marxpay_is_production'] ?? false,
+        );
+
+        await prefs.setString(
+          'marxpay_api_key',
+          encryption.decrypt(data['marxpay_api_key'] ?? ''),
+        );
+        /*
         await prefs.setString(
           'ipay_integration_token',
           encryption.decrypt(data['ipay_integration_token'] ?? ''),
@@ -104,6 +124,7 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
           'ipay_secret_key',
           encryption.decrypt(data['ipay_secret_key'] ?? ''),
         );
+        */
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Payment settings synced from cloud')),
@@ -129,6 +150,13 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
       await prefs.setString('onepay_token', _onePayTokenController.text.trim());
       await prefs.setString('onepay_salt', _onePaySaltController.text.trim());
 
+      await prefs.setBool('marxpay_is_production', _marxPayIsProduction);
+
+      await prefs.setString(
+        'marxpay_api_key',
+        _marxPayApiKeyController.text.trim(),
+      );
+      /*
       await prefs.setString(
         'ipay_integration_token',
         _iPayIntegrationTokenController.text.trim(),
@@ -137,6 +165,7 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
         'ipay_secret_key',
         _iPaySecretKeyController.text.trim(),
       );
+      */
 
       // Save Cloud
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -158,12 +187,18 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
               'onepay_salt': encryption.encrypt(
                 _onePaySaltController.text.trim(),
               ),
+              'marxpay_api_key': encryption.encrypt(
+                _marxPayApiKeyController.text.trim(),
+              ),
+              'marxpay_is_production': _marxPayIsProduction,
+              /*
               'ipay_integration_token': encryption.encrypt(
                 _iPayIntegrationTokenController.text.trim(),
               ),
               'ipay_secret_key': encryption.encrypt(
                 _iPaySecretKeyController.text.trim(),
               ),
+              */
               'updated_at': FieldValue.serverTimestamp(),
             });
       }
@@ -243,6 +278,32 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
                     validator: (v) => v!.isEmpty ? 'Required' : null,
                   ),
 
+                  // MarxPay Section
+                  Text(
+                    'MarxPay Configuration',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _marxPayApiKeyController,
+                    decoration: const InputDecoration(
+                      labelText: 'Merchant API Key',
+                      border: OutlineInputBorder(),
+                    ),
+                    obscureText: true,
+                  ),
+                  SwitchListTile(
+                    title: const Text('Production Mode'),
+                    subtitle: const Text('Enable for live transactions'),
+                    value: _marxPayIsProduction,
+                    onChanged: (value) {
+                      setState(() {
+                        _marxPayIsProduction = value;
+                      });
+                    },
+                  ),
+
+                  /*
                   const Divider(height: 48),
 
                   // IPay Section
@@ -267,7 +328,7 @@ class _PaymentSettingsTabState extends State<PaymentSettingsTab> {
                     ),
                     obscureText: true,
                   ),
-
+                  */
                   const SizedBox(height: 32),
                   ElevatedButton(
                     onPressed: _saveSettings,

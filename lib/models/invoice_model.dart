@@ -1,7 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:taxiapp/models/invoice_item_model.dart';
 import 'package:taxiapp/services/onepay_service.dart';
-import 'package:taxiapp/services/ipay_service.dart';
+// import 'package:taxiapp/services/ipay_service.dart';
+import 'package:taxiapp/services/marxpay_service.dart';
 
 /// Invoice model for managing customer invoices
 class Invoice {
@@ -176,7 +177,20 @@ class Invoice {
       return paymentLink!;
     }
     try {
-      if (paymentGateway == 'IPay') {
+      if (paymentGateway == 'MarxPay') {
+        final marxPayService = MarxPayService();
+        return await marxPayService.createTransaction(
+          invoiceNumber: invoiceNumber,
+          amount: subtotal,
+          currency: currency,
+          customerName: customerName,
+          customerEmail: customerEmail,
+          customerPhone: customerPhone ?? '',
+          orderSummary: note,
+          expiryDate: dueDate,
+        );
+      } else if (paymentGateway == 'IPay') {
+        /*
         final iPayService = IPayService();
         // Use data URL for PDF embedding
         return await iPayService.createPaymentDataUrl(
@@ -187,6 +201,8 @@ class Invoice {
           customerEmail: customerEmail,
           customerPhone: customerPhone ?? '',
         );
+        */
+        return '';
       } else if (paymentGateway == 'HNB') {
         // HNB does not generate a payment URL via API
         return '';

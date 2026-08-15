@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:taxiapp/models/driver_model.dart';
@@ -563,7 +564,10 @@ class _AddEditTripScreenState extends State<AddEditTripScreen> {
                       labelText: 'Contact Number',
                       prefixIcon: Icon(Icons.phone),
                     ),
-                    keyboardType: TextInputType.phone,
+                    keyboardType: TextInputType.text,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                    ],
                   ),
                 ),
               ],

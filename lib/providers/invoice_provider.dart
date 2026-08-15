@@ -336,8 +336,13 @@ class InvoiceProvider with ChangeNotifier {
   Future<String> getOrGeneratePaymentLink(Invoice invoice) async {
     // 1. Check if link already exists
     if (invoice.paymentLink != null && invoice.paymentLink!.isNotEmpty) {
+      print('MarxPay: Using CACHED payment link: ${invoice.paymentLink}');
       return invoice.paymentLink!;
     }
+
+    print(
+      'MarxPay: Generating NEW payment link for invoice ${invoice.invoiceNumber}',
+    );
 
     // 2. If not, generate new link
     try {

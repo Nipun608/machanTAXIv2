@@ -40,7 +40,8 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   final _paymentLinkController = TextEditingController();
 
   bool _isOnePayAvailable = false;
-  bool _isIPayAvailable = false;
+  bool _isMarxPayAvailable = false;
+  // bool _isIPayAvailable = false;
 
   @override
   void initState() {
@@ -140,12 +141,14 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
     final prefs = await SharedPreferences.getInstance();
 
     final onePayId = prefs.getString('onepay_app_id');
-    final iPayToken = prefs.getString('ipay_integration_token');
+    final marxPayKey = prefs.getString('marxpay_api_key');
+    // final iPayToken = prefs.getString('ipay_integration_token');
 
     if (mounted) {
       setState(() {
         _isOnePayAvailable = onePayId != null && onePayId.isNotEmpty;
-        _isIPayAvailable = iPayToken != null && iPayToken.isNotEmpty;
+        _isMarxPayAvailable = marxPayKey != null && marxPayKey.isNotEmpty;
+        // _isIPayAvailable = iPayToken != null && iPayToken.isNotEmpty;
       });
 
       // Auto-select available gateway if current selection is unavailable
@@ -155,6 +158,16 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
       );
       if (!_isOnePayAvailable &&
           invoiceProvider.selectedPaymentGateway == 'OnePay' &&
+          _isMarxPayAvailable) {
+        invoiceProvider.setSelectedPaymentGateway('MarxPay');
+      } else if (!_isMarxPayAvailable &&
+          invoiceProvider.selectedPaymentGateway == 'MarxPay' &&
+          _isOnePayAvailable) {
+        invoiceProvider.setSelectedPaymentGateway('OnePay');
+      }
+      /*
+      if (!_isOnePayAvailable &&
+          invoiceProvider.selectedPaymentGateway == 'OnePay' &&
           _isIPayAvailable) {
         invoiceProvider.setSelectedPaymentGateway('IPay');
       } else if (!_isIPayAvailable &&
@@ -162,6 +175,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
           _isOnePayAvailable) {
         invoiceProvider.setSelectedPaymentGateway('OnePay');
       }
+      */
     }
   }
 
@@ -205,12 +219,15 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
             : null,
         note: _noteController.text.trim(),
         paymentGateway: invoiceProvider.selectedPaymentGateway,
-        // Only pass manual link if iPay. For OnePay, pass null to force regeneration.
+        // For OnePay/MarxPay, pass null to force regeneration.
+        paymentLink: null,
+        /*
         paymentLink:
             invoiceProvider.selectedPaymentGateway == 'IPay' &&
                 _paymentLinkController.text.trim().isNotEmpty
             ? _paymentLinkController.text.trim()
             : null,
+        */
       );
     } else {
       // Create new invoice
@@ -227,12 +244,16 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
             : null,
         note: _noteController.text.trim(),
         paymentGateway: invoiceProvider.selectedPaymentGateway,
+        // Manual link logic commented out
+        paymentLink: null,
+        /*
         // Only pass manual link if iPay
         paymentLink:
             invoiceProvider.selectedPaymentGateway == 'IPay' &&
                 _paymentLinkController.text.trim().isNotEmpty
             ? _paymentLinkController.text.trim()
             : null,
+        */
       );
     }
 
@@ -661,7 +682,8 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                               ],
                             ),
 
-                            // Manual Payment Link Input (Only for iPay)
+                            // Manual Payment Link Input Commented out (Previously for iPay)
+                            /*
                             if (invoiceProvider.selectedPaymentGateway ==
                                 'IPay')
                               Padding(
@@ -752,6 +774,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                                   ],
                                 ),
                               ),
+                            */
                           ],
                         ),
                       ),
@@ -842,6 +865,71 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                                     ),
                                   ),
                                 ),
+                                // MarxPay Option
+                                Expanded(
+                                  flex: 1,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: SizedBox(
+                                      height: 48, // Fixed height for uniformity
+                                      child: ElevatedButton(
+                                        onPressed: _isMarxPayAvailable
+                                            ? () {
+                                                invoiceProvider
+                                                    .setSelectedPaymentGateway(
+                                                      'MarxPay',
+                                                    );
+                                              }
+                                            : null,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'MarxPay'
+                                              ? Colors.white
+                                              : Colors.grey.withOpacity(0.5),
+                                          foregroundColor:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'MarxPay'
+                                              ? AppTheme.primaryColor
+                                              : Colors.grey[400],
+                                          disabledBackgroundColor: Colors.grey
+                                              .withOpacity(0.3),
+                                          disabledForegroundColor: Colors.grey,
+                                          elevation:
+                                              invoiceProvider
+                                                      .selectedPaymentGateway ==
+                                                  'MarxPay'
+                                              ? 2
+                                              : 0,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'MarxPay',
+                                            style: TextStyle(
+                                              fontWeight:
+                                                  invoiceProvider
+                                                          .selectedPaymentGateway ==
+                                                      'MarxPay'
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                /*
                                 // IPay Option
                                 Expanded(
                                   flex: 1,
@@ -906,6 +994,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                                     ),
                                   ),
                                 ),
+                                */
                                 // HNB Option
                                 Expanded(
                                   flex: 1,

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:taxiapp/models/driver_model.dart';
+import 'package:taxiapp/models/trip_model.dart';
 import 'package:taxiapp/services/driver_service.dart';
 
 /// Provider for managing driver state
@@ -33,16 +34,32 @@ class DriverProvider with ChangeNotifier {
     }
   }
 
-  /// Search drivers by name or contact
-  void searchDrivers(String query) {
+  /// Search drivers by name, contact, or passenger contact
+  void searchDrivers(String query, {List<Trip>? allTrips}) {
     _searchQuery = query.toLowerCase();
 
     if (_searchQuery.isEmpty) {
       _filteredDrivers = _allDrivers;
     } else {
       _filteredDrivers = _allDrivers.where((driver) {
-        return driver.name.toLowerCase().contains(_searchQuery) ||
+        // 1. Search by driver name or contact
+        final matchesDriver =
+            driver.name.toLowerCase().contains(_searchQuery) ||
             driver.contact.toLowerCase().contains(_searchQuery);
+
+        if (matchesDriver) return true;
+
+        // 2. Search by passenger contact in their trips
+        if (allTrips != null) {
+          final driverTrips = allTrips.where((t) => t.driverId == driver.id);
+          final matchesPassenger = driverTrips.any((t) {
+            final contact = t.passengerContact?.toLowerCase() ?? '';
+            return contact.contains(_searchQuery);
+          });
+          if (matchesPassenger) return true;
+        }
+
+        return false;
       }).toList();
     }
 

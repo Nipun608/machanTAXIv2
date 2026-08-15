@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:taxiapp/providers/auth_provider.dart';
 import 'package:taxiapp/providers/driver_provider.dart';
+import 'package:taxiapp/providers/trip_provider.dart';
 import 'package:taxiapp/screens/drivers/add_edit_driver_screen.dart';
 import 'package:taxiapp/screens/drivers/driver_details_screen.dart';
 import 'package:taxiapp/screens/home/home_selection_screen.dart';
@@ -40,6 +41,9 @@ class _DriverListScreenState extends State<DriverListScreen> {
 
     if (authProvider.userId != null) {
       await driverProvider.loadDrivers(authProvider.userId!);
+      // Also load all trips to enable searching drivers by passenger contact
+      await Provider.of<TripProvider>(context, listen: false)
+          .loadAllTrips(authProvider.userId!);
     }
   }
 
@@ -256,10 +260,11 @@ class _DriverListScreenState extends State<DriverListScreen> {
                     : null,
               ),
               onChanged: (value) {
+                final allTrips = Provider.of<TripProvider>(context, listen: false).trips;
                 Provider.of<DriverProvider>(
                   context,
                   listen: false,
-                ).searchDrivers(value);
+                ).searchDrivers(value, allTrips: allTrips);
               },
             ),
           ),

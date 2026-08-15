@@ -33,11 +33,16 @@ class PdfService {
       }
     }
 
+    // Load Unicode-compatible fonts to support symbols and emojis
+    final font = await PdfGoogleFonts.notoSansRegular();
+    final boldFont = await PdfGoogleFonts.notoSansBold();
+
     // Add page to PDF
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
+        theme: pw.ThemeData.withFont(base: font, bold: boldFont),
         build: (context) => [
           _buildHeader(isReceipt: isReceipt),
           pw.SizedBox(height: 20),
